@@ -1,0 +1,26 @@
+# Visual Studio / Python
+.vs/
+__pycache__/
+*.pyc
+*.pyproj.user
+
+# Local secrets (database password, secret key)
+PythonApplication1/config_local.py
+.env
+
+# Database backups and Word temp/backup files
+backup/
+*.dump
+*.wbk
+~$*
+
+# Generated or superseded report images
+report_assets/cropped/
+report_assets/tools/
+
+# Course handout (not our work)
+Fall26_CS341_Course Project Details.pdf
+
+# Reports are kept outside the repository
+*.docx
+*.pdf

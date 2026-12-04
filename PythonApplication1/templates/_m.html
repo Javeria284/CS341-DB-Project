@@ -1,0 +1,9 @@
+{% macro table(rows, cols) %}
+<table>
+    <tr>{% for c in cols %}<th>{{ c[1] }}</th>{% endfor %}</tr>
+    {% for r in rows %}
+    <tr>{% for c in cols %}<td>{{ r[c[0]]|fmt }}</td>{% endfor %}</tr>
+    {% else %}
+    <tr><td colspan="{{ cols|length }}">Nothing to show.</td></tr>{% endfor %}
+</table>
+{% endmacro %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% from "_m.html" import table %}{% block body %}
+<h2>Order #{{ o.order_id }} - {{ o.company_name }}</h2>
+<div class="box">
+    Status: <b>{{ o.order_status }}</b> | Inquiry: {{ o.inquiry_date }} ({{ o.inquiry_channel }}) | Quoted: {{ o.quotation_date or '-' }} | Accepted: {{ o.accepted_date or '-' }} | Credit: {{ o.credit_days }} days<br>
+    {% if session.role in ('Admin','Sales') %}
+    {% if o.order_status=='Inquiry' %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='quote') }}"><button>Mark as quoted</button></form>{% endif %}
+    {% if o.order_status=='Quoted' %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='accept') }}"><button>Customer accepted</button></form>{% endif %}
+    {% if o.order_status in ('Inquiry','Quoted','Accepted') %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='cancel') }}" onsubmit="return confirm('Cancel this order?')"><button>Cancel order</button></form>{% endif %}
+    {% endif %}
+    {% if session.role in ('Admin','Warehouse') and o.order_status in ('Accepted','Partially Delivered') %}<a href="{{ url_for('dispatch_new', oid=o.order_id) }}"><b>Prepare dispatch</b></a>{% endif %}
+</div>
+{% if o.remarks %}<div class="box"><b>Remarks</b><div style="white-space:pre-line">{{ o.remarks }}</div></div>{% endif %}
+<h3>Items</h3>
+{% if editable %}<p>Quantities, prices and minimum expiry can be changed until the customer accepts.</p>{% endif %}
+<table>
+    <tr><th>Material</th><th>Requested</th><th>Unit price</th><th>Min expiry</th><th>Dispatched</th>{% if editable %}<th>Actions</th>{% endif %}</tr>
+    {% for i in items %}
+    <tr>
+        <td>{{ i.material_name }}</td>
+        {% if editable %}
+        <td><input form="e{{ i.material_id }}" name="qty" type="number" step="0.01" min="0.01" value="{{ i.quantity_requested }}" style="width:90px"> {{ i.unit_of_measure }}</td>
+        <td><input form="e{{ i.material_id }}" name="price" type="number" step="0.01" min="0" value="{{ i.quoted_unit_price }}" style="width:90px"></td>
+        <td><input form="e{{ i.material_id }}" name="min_expiry" type="date" value="{{ i.min_expiry_required or '' }}"></td>
+        <td>{{ i.dispatched|fmt }}</td>
+        <td>
+            <form id="e{{ i.material_id }}" class="inline" method="post" action="{{ url_for('order_item_save', oid=o.order_id) }}"><input type="hidden" name="material_id" value="{{ i.material_id }}"><button>Save</button></form>
+            <form class="inline" method="post" action="{{ url_for('order_item_delete', oid=o.order_id, mid=i.material_id) }}" onsubmit="return confirm('Remove this line?')"><button>Remove</button></form>
+        </td>
+        {% else %}
+        <td>{{ i.quantity_requested|fmt }} {{ i.unit_of_measure }}</td>
+        <td>{{ i.quoted_unit_price|fmt }}</td>
+        <td>{{ i.min_expiry_required or '' }}</td>
+        <td>{{ i.dispatched|fmt }}</td>
+        {% endif %}
+    </tr>{% endfor %}
+</table>
+{% if editable and free %}
+<form method="post" class="box" action="{{ url_for('order_item_save', oid=o.order_id) }}">
+    <b>Add a material</b><br>
+    <select name="material_id">{% for m in free %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('material_id')|string == m.material_id|string }}>{{ m.material_name }} ({{ m.unit_of_measure }})</option>{% endfor %}</select>
+    Quantity: <input name="qty" type="number" step="0.01" min="0.01" value="{{ saved.get('qty','') }}" required>
+    Unit price: <input name="price" type="number" step="0.01" min="0" value="{{ saved.get('price','') }}">
+    Min expiry: <input name="min_expiry" type="date" value="{{ saved.get('min_expiry','') }}">
+    <button>Add line</button>
+</form>{% endif %}
+<h3>Dispatches and invoices</h3>
+<table>
+    <tr><th>Challan</th><th>Invoice</th><th>Date</th><th>Amount</th><th>Paid</th><th>Status</th><th></th></tr>
+    {% for v in invoices %}
+    <tr><td>{{ v.challan_no }}</td><td>{{ v.invoice_no }}</td><td>{{ v.invoice_date }}</td><td>{{ v.invoice_amount|fmt }}</td><td>{{ v.amount_paid|fmt }}</td><td>{{ v.payment_status }}</td><td><a href="{{ url_for('dispatch_view', did=v.dispatch_id) }}">View</a></td></tr>
+    {% else %}
+    <tr><td colspan="7">No dispatches yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

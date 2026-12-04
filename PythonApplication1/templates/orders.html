@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block body %}
+<h2>Orders</h2>
+<form method="get">
+    <select name="status">
+        <option value="">All statuses</option>
+        {% for s in ['Inquiry','Quoted','Accepted','Partially Delivered','Delivered','Cancelled'] %}
+        <option {{ 'selected' if s==status }}>{{ s }}</option>{% endfor %}
+    </select><button>Filter</button>
+    {% if session.role in ('Admin','Sales') %}<a href="{{ url_for('order_new') }}"><b>+ New inquiry</b></a>{% endif %}
+</form>
+<table>
+    <tr><th>#</th><th>Customer</th><th>Inquiry date</th><th>Channel</th><th>Items</th><th>Status</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+        <td>{{ r.order_id }}</td>
+        <td>{{ r.company_name }}</td>
+        <td>{{ r.inquiry_date }}</td>
+        <td>{{ r.inquiry_channel }}</td>
+        <td>{{ r['items'] }}</td>
+        <td>{{ r.order_status }}</td>
+        <td><a href="{{ url_for('order_view', oid=r.order_id) }}">Open</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7">No orders.</td></tr>{% endfor %}
+</table>{% endblock %}

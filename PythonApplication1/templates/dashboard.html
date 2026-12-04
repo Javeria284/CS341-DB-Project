@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% from "_m.html" import table %}{% block body %}
+<h2>Dashboard</h2>
+<p>Orders: {% for c in counts %}<b>{{ c.order_status }}</b> {{ c.n }} &nbsp; {% endfor %}</p>
+<h3>Near-expiry batches</h3>
+{{ table(near, [('material_name','Material'),('batch_number','Batch'),('warehouse_name','Warehouse'),('quantity_available','Qty'),('expiry_date','Expiry'),('days_left','Days left')]) }}
+<h3>Materials at or below reorder level</h3>
+{{ table(reorder, [('material_name','Material'),('total_available','Available'),('reorder_level','Reorder level')]) }}
+<h3>Overdue invoices</h3>
+{{ table(overdue, [('invoice_no','Invoice'),('company_name','Customer'),('due_date','Due date'),('balance','Balance'),('days_overdue','Days overdue')]) }}
+{% endblock %}

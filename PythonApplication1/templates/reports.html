@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% from "_m.html" import table %}{% block body %}
+<h2>Reports</h2>
+<h3>Stock by material</h3>
+{{ table(stock, [('material_name','Material'),('unit_of_measure','Unit'),('total_available','Usable stock'),('reorder_level','Reorder level'),('needs_reorder','Reorder?')]) }}
+<h3>Near-expiry stock (threshold: {{ threshold }} days)</h3>
+{% if session.role=='Admin' %}<form method="post" action="{{ url_for('set_near_expiry') }}">Change threshold (days): <input name="days" type="number" min="0" value="{{ threshold }}"><button>Update</button></form>{% endif %}
+{{ table(near, [('material_name','Material'),('batch_number','Batch'),('warehouse_name','Warehouse'),('expiry_date','Expiry'),('days_left','Days left'),('quantity_available','Qty')]) }}
+<h3>Batch details</h3>
+{{ table(batches, [('material_name','Material'),('batch_number','Batch'),('manufacturer_name','Manufacturer'),('warehouse_name','Warehouse'),('received_date','Received'),('expiry_date','Expiry'),('quality_status','Quality'),('quantity_available','Available')]) }}
+<h3>Outstanding payments by customer</h3>
+{{ table(outstanding, [('company_name','Customer'),('invoices','Open invoices'),('outstanding','Outstanding')]) }}
+<h3>Overdue invoices</h3>
+{{ table(overdue, [('invoice_no','Invoice'),('company_name','Customer'),('due_date','Due'),('balance','Balance'),('days_overdue','Days overdue')]) }}
+<h3>Top suppliers</h3>
+{{ table(suppliers, [('supplier_name','Supplier'),('batches_supplied','Batches'),('total_quantity','Total quantity'),('total_value','Total value')]) }}
+{% endblock %}

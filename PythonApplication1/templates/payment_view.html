@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block body %}
+<h2>Invoice {{ inv.invoice_no }} - {{ inv.company_name }}</h2>
+<div class="box">
+    Amount: {{ inv.invoice_amount|fmt }} | Paid: {{ inv.amount_paid|fmt }} | Balance: <b>{{ inv.balance|fmt }}</b> | Due: {{ inv.due_date }} | {{ inv.payment_status }}
+    | <a href="{{ url_for('dispatch_view', did=inv.dispatch_id) }}">View invoice</a>
+</div>
+<h3>Payments received</h3>
+<table>
+    <tr><th>Date</th><th>Amount</th><th>Remarks</th><th>Actions</th></tr>
+    {% for p in pays %}
+    <tr>
+        <td><input form="p{{ p.payment_id }}" type="date" name="date" value="{{ p.payment_date }}" required></td>
+        <td><input form="p{{ p.payment_id }}" name="amount" type="number" step="0.01" min="0.01" value="{{ p.amount_received }}" required style="width:110px"></td>
+        <td><input form="p{{ p.payment_id }}" name="remarks" value="{{ p.remarks or '' }}"></td>
+        <td>
+            <form id="p{{ p.payment_id }}" class="inline" method="post" action="{{ url_for('payment_edit', did=inv.dispatch_id, pid=p.payment_id) }}"><button>Save</button></form>
+            <form class="inline" method="post" action="{{ url_for('payment_delete', did=inv.dispatch_id, pid=p.payment_id) }}" onsubmit="return confirm('Delete this payment?')"><button>Delete</button></form>
+        </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">No payments yet.</td></tr>{% endfor %}
+</table>
+{% if inv.balance > 0 %}
+<form method="post" class="box">
+    <h3>Record payment</h3>
+    Amount: <input name="amount" type="number" step="0.01" min="0.01" max="{{ inv.balance }}" value="{{ saved.get('amount','') }}" required>
+    Date: <input type="date" name="date" value="{{ saved.get('date', today) }}" required> Remarks: <input name="remarks" value="{{ saved.get('remarks','') }}"> <button>Save payment</button>
+</form>{% endif %}
+{% endblock %}

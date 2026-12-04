@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% block body %}
+<h2>Dispatch for order #{{ o.order_id }} - {{ o.company_name }}</h2>
+<p>Batches marked <b>FIFO</b> are the oldest-first suggestion and are pre-filled. If the customer asked for a particular batch, clear the FIFO quantities and type the quantity next to the batch they want. Expired and quarantined batches are never listed.</p>
+<form method="post">
+    {% for p in plan %}
+    <div class="box">
+        <b>{{ p.item.material_name }}</b> - remaining {{ p.remaining|fmt }} {{ p.item.unit_of_measure }}
+        {% if p.item.min_expiry_required %}(customer wants expiry on or after {{ p.item.min_expiry_required }}){% endif %}
+        {% if p.short > 0 %}<div class="bad">Stock short by {{ p.short|fmt }}: only part can be sent now.</div>{% endif %}
+        <table>
+            <tr><th>Batch</th><th>Received</th><th>Expiry</th><th>Available</th><th></th><th>Send quantity</th></tr>
+            {% for s in p.rows %}
+            <tr>
+                <td>{{ s.batch_number }}</td>
+                <td>{{ s.received_date }}</td>
+                <td>{{ s.expiry_date }}</td>
+                <td>{{ s.quantity_available|fmt }}</td>
+                <td>{% if s.suggested is not none %}<b>FIFO</b>{% endif %}{% if p.item.min_expiry_required and s.expiry_date < p.item.min_expiry_required %} <span class="warn">expires before the date wanted</span>{% endif %}</td>
+                <td><input name="qty_{{ s.batch_id }}" type="number" step="0.01" min="0" value="{{ saved.get('qty_' ~ s.batch_id, s.suggested if s.suggested is not none else '') }}"></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="bad">No usable stock for this material.</td></tr>{% endfor %}
+        </table>
+    </div>
+    {% endfor %}
+    Dispatch date: <input type="date" name="dispatch_date" value="{{ saved.get('dispatch_date', today) }}" required>
+    <button>Create dispatch, challan and invoice</button>
+</form>{% endblock %}

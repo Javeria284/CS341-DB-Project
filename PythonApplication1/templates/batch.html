@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% block body %}
+<h2>Batch {{ b.batch_number }} - {{ b.material_name }}</h2>
+<div class="box">
+    Manufacturer: {{ b.manufacturer_name }} | Warehouse: <b>{{ b.warehouse_name }}</b> | Manufactured: {{ d.manufacturing_date }} | Expiry: {{ b.expiry_date }}<br>
+    Received: {{ b.received_date }} ({{ b.quantity_received|fmt }}) | Available: <b>{{ b.quantity_available|fmt }}</b> | Landing cost: {{ d.landing_cost_per_unit|fmt }} | COA: {{ d.coa_reference or '' }}<br>
+    Quality status: <b class="{{ 'good' if b.quality_status=='Approved' else 'bad' }}">{{ b.quality_status }}</b>
+    {% if session.role in ('Admin','Warehouse') %}
+    <form class="inline" method="post" action="{{ url_for('batch_quality', bid=b.batch_id) }}">
+        {% if b.quality_status=='Approved' %}<input type="hidden" name="action" value="quarantine"><button onclick="return confirm('Quarantine this batch?')">Quarantine (quality complaint)</button>
+        {% elif session.role=='Admin' %}<input type="hidden" name="action" value="release"><button>Release</button>{% endif %}
+    </form>{% endif %}
+</div>
+{% if session.role in ('Admin','Warehouse') %}
+<form method="post" class="box" action="{{ url_for('batch_move', bid=b.batch_id) }}">
+    <b>Move to another warehouse</b><br>
+    <select name="warehouse_id">{% for w in warehouses if w.warehouse_id != b.warehouse_id %}<option value="{{ w.warehouse_id }}" {{ 'selected' if saved.get('warehouse_id')|string == w.warehouse_id|string }}>{{ w.warehouse_name }}{{ ' [cold]' if w.has_cold_storage }}{{ ' [controlled]' if w.handles_controlled }}</option>{% endfor %}</select>
+    <button>Move batch</button>
+</form>
+{% endif %}
+<h3>Customers who received this batch</h3>
+<table>
+    <tr><th>Customer</th><th>Order</th><th>Challan</th><th>Dispatched</th><th>Qty</th><th>Complaint outcome (order remarks)</th></tr>
+    {% for c in cust %}
+    <tr>
+        <td>{{ c.company_name }}</td>
+        <td>{{ c.order_id }}</td>
+        <td>{{ c.challan_no }}</td>
+        <td>{{ c.dispatch_date }}</td>
+        <td>{{ c.quantity_dispatched|fmt }}</td>
+        <td>
+            <div style="white-space:pre-line">{{ remarks.get(c.order_id) or '' }}</div>
+            {% if b.quality_status == 'Quarantined' and session.role in ('Admin','Warehouse') %}
+            <form method="post" action="{{ url_for('batch_outcome', bid=b.batch_id) }}">
+                <input type="hidden" name="order_id" value="{{ c.order_id }}">
+                <select name="outcome"><option>Pending</option><option>Replacement</option><option>Taken back</option></select>
+                <input name="note" placeholder="Note (optional)"> <button>Save outcome</button>
+            </form>
+            {% endif %}
+        </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6">This batch has not been dispatched yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

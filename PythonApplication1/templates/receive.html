@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}
+<h2>Receive stock (new batch)</h2>
+<form method="post" class="box">
+    Material: <select name="material_id">{% for m in materials %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('material_id')|string == m.material_id|string }}>{{ m.material_name }}{{ ' [cold]' if m.storage_type=='Cold' }}{{ ' [controlled]' if m.is_controlled }}</option>{% endfor %}</select><br>
+    Supplier: <select name="supplier_id">{% for s in suppliers %}<option value="{{ s.supplier_id }}" {{ 'selected' if saved.get('supplier_id')|string == s.supplier_id|string }}>{{ s.supplier_name }}</option>{% endfor %}</select><br>
+    Warehouse: <select name="warehouse_id">{% for w in warehouses %}<option value="{{ w.warehouse_id }}" {{ 'selected' if saved.get('warehouse_id')|string == w.warehouse_id|string }}>{{ w.warehouse_name }}{{ ' [cold]' if w.has_cold_storage }}{{ ' [controlled]' if w.handles_controlled }}</option>{% endfor %}</select><br>
+    Batch number: <input name="batch_number" value="{{ saved.get('batch_number','') }}" required> Manufacturer: <input name="manufacturer" value="{{ saved.get('manufacturer','') }}" required><br>
+    Manufacturing date: <input type="date" name="mfg" value="{{ saved.get('mfg','') }}" required> Expiry date: <input type="date" name="expiry" value="{{ saved.get('expiry','') }}" required> Received: <input type="date" name="received" value="{{ saved.get('received', today) }}" required><br>
+    Quantity: <input name="qty" type="number" step="0.01" min="0.01" value="{{ saved.get('qty','') }}" required> Landing cost / unit: <input name="cost" type="number" step="0.01" min="0" value="{{ saved.get('cost','') }}"> COA reference: <input name="coa" value="{{ saved.get('coa','') }}"><br>
+    <button>Save batch</button>
+</form>{% endblock %}

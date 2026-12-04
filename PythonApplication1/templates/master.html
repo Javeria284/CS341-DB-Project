@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% block body %}
+<h2>{{ cfg.title }}</h2>
+{% set can = session.role in cfg.write %}
+<table>
+    <tr>{% for f in cfg.fields %}<th>{{ f[1] }}</th>{% endfor %}{% if can %}<th>Actions</th>{% endif %}</tr>
+    {% for r in rows %}
+    <tr>
+        {% for f in cfg.fields %}
+        <td>{{ r[f[0]]|fmt }}</td>{% endfor %}
+        {% if can %}
+        <td>
+            <a href="{{ url_for('master_list', name=name, edit=r[cfg.pk]) }}">Edit</a>
+            <form class="inline" method="post" action="{{ url_for('master_delete', name=name, rid=r[cfg.pk]) }}" onsubmit="return confirm('Delete this record?')"><button>Delete</button></form>
+        </td>{% endif %}
+    </tr>{% endfor %}
+</table>
+{% if can %}
+<div class="box">
+    <h3>{{ 'Edit' if edit else 'Add' }} record</h3>
+    <form method="post" action="{{ url_for('master_save', name=name) }}">
+        {% if edit %}<input type="hidden" name="id" value="{{ edit[cfg.pk] }}">{% endif %}
+        {% for col, label, kind in cfg.fields %}
+        {% set cur = saved.get(col) if saved else (edit[col] if edit else none) %}
+        <label>
+            {{ label }}:
+            {% if kind == 'bool' %}<input type="checkbox" name="{{ col }}" {{ 'checked' if ((col in saved) if saved else (edit and edit[col])) }}>
+            {% elif kind == 'number' %}<input name="{{ col }}" type="number" step="0.01" min="0" value="{{ cur if cur is not none else '' }}">
+            {% elif kind is string %}<input name="{{ col }}" value="{{ cur if cur is not none else '' }}">
+            {% else %}<select name="{{ col }}">{% for o in kind %}<option {{ 'selected' if cur == o }}>{{ o }}</option>{% endfor %}</select>
+            {% endif %}
+        </label><br>
+        {% endfor %}
+        <button>{{ 'Update' if edit else 'Add' }}</button>
+        {% if edit %}<a href="{{ url_for('master_list', name=name) }}">Cancel</a>{% endif %}
+    </form>
+</div>{% endif %}
+{% endblock %}

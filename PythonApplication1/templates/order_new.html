@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block body %}
+<h2>New inquiry</h2>
+<form method="post" class="box">
+    Customer: <select name="customer_id">{% for c in customers %}<option value="{{ c.customer_id }}" {{ 'selected' if saved.get('customer_id')|string == c.customer_id|string }}>{{ c.company_name }}{{ ' (BLOCKED)' if c.account_status=='Blocked' }}</option>{% endfor %}</select>
+    Channel: <select name="channel"><option {{ 'selected' if saved.get('channel')=='Call' }}>Call</option><option {{ 'selected' if saved.get('channel')=='Email' }}>Email</option></select>
+    Remarks: <input name="remarks" value="{{ saved.get('remarks','') }}">
+    <table>
+        <tr><th>Material</th><th>Quantity</th><th>Quoted unit price</th><th>Minimum expiry wanted</th></tr>
+        {% for i in range(6) %}
+        <tr>
+            <td><select name="m{{ i }}"><option value=""></option>{% for m in materials %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('m' ~ i)|string == m.material_id|string }}>{{ m.material_name }} ({{ m.unit_of_measure }})</option>{% endfor %}</select></td>
+            <td><input name="q{{ i }}" type="number" step="0.01" min="0" value="{{ saved.get('q' ~ i,'') }}"></td>
+            <td><input name="p{{ i }}" type="number" step="0.01" min="0" value="{{ saved.get('p' ~ i,'') }}"></td>
+            <td><input name="e{{ i }}" type="date" value="{{ saved.get('e' ~ i,'') }}"></td>
+        </tr>{% endfor %}
+    </table>
+    <button>Save inquiry</button>
+</form>{% endblock %}

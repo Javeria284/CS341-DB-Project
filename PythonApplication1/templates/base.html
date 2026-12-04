@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Pharma IMS</title>
+    <style>
+        body {
+            font-family: Segoe UI,Arial,sans-serif;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 16px;
+            color: #222
+        }
+
+        nav {
+            background: #1f4e79;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 14px
+        }
+
+            nav a {
+                color: #fff;
+                margin-right: 14px;
+                text-decoration: none;
+                font-size: 14px
+            }
+
+            nav span {
+                float: right;
+                color: #cfe;
+                font-size: 13px
+            }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 8px 0 18px
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 5px 8px;
+            font-size: 14px;
+            text-align: left
+        }
+
+        th {
+            background: #eef3f8
+        }
+
+        input, select, button, textarea {
+            padding: 5px;
+            font-size: 14px;
+            margin: 2px
+        }
+
+        button {
+            cursor: pointer
+        }
+
+        .flash {
+            background: #fff3cd;
+            border: 1px solid #e0c36a;
+            padding: 8px;
+            margin-bottom: 8px;
+            border-radius: 4px
+        }
+
+        .bad {
+            color: #b00020;
+            font-weight: 600
+        }
+
+        .good {
+            color: #1b7a1b;
+            font-weight: 600
+        }
+
+        .warn {
+            color: #a56a00;
+            font-weight: 600
+        }
+
+        .box {
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 14px
+        }
+
+        form.inline {
+            display: inline
+        }
+
+        @media print {
+            nav, .noprint {
+                display: none
+            }
+        }
+    </style>
+</head>
+<body>
+    {% if session.user %}<nav>
+        {% for label, url in nav %}<a href="{{ url }}">{{ label }}</a>{% endfor %}
+        <span>{{ session.user }} ({{ session.role }}) &nbsp;<a href="{{ url_for('logout') }}">Logout</a></span>
+    </nav>{% endif %}
+    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+    {% block body %}{% endblock %}
+</body>
+</html>

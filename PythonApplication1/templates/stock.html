@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block body %}
+<h2>Stock by batch</h2>
+<form method="get">
+    <input name="q" value="{{ q }}" placeholder="Material or batch">
+    <select name="show"><option value="available" {{ 'selected' if show!='all' }}>In stock only</option><option value="all" {{ 'selected' if show=='all' }}>All batches</option></select>
+    <button>Search</button>
+</form>
+<table>
+    <tr><th>Material</th><th>Batch</th><th>Warehouse</th><th>Received</th><th>Expiry</th><th>Available</th><th>Status</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+        <td>{{ r.material_name }}</td>
+        <td>{{ r.batch_number }}</td>
+        <td>{{ r.warehouse_name }}</td>
+        <td>{{ r.received_date }}</td>
+        <td>{{ r.expiry_date }}</td>
+        <td>{{ r.quantity_available|fmt }}</td>
+        <td class="{{ 'good' if r.state=='OK' else 'bad' }}">{{ r.state }}</td>
+        <td><a href="{{ url_for('batch_view', bid=r.batch_id) }}">Details</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8">No batches found.</td></tr>{% endfor %}
+</table>
+{% endblock %}
