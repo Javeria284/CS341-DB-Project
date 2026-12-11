@@ -1,16 +1,58 @@
-{% extends "base.html" %}{% from "_m.html" import table %}{% block body %}
-<h2>Reports</h2>
-<h3>Stock by material</h3>
-{{ table(stock, [('material_name','Material'),('unit_of_measure','Unit'),('total_available','Usable stock'),('reorder_level','Reorder level'),('needs_reorder','Reorder?')]) }}
-<h3>Near-expiry stock (threshold: {{ threshold }} days)</h3>
-{% if session.role=='Admin' %}<form method="post" action="{{ url_for('set_near_expiry') }}">Change threshold (days): <input name="days" type="number" min="0" value="{{ threshold }}"><button>Update</button></form>{% endif %}
-{{ table(near, [('material_name','Material'),('batch_number','Batch'),('warehouse_name','Warehouse'),('expiry_date','Expiry'),('days_left','Days left'),('quantity_available','Qty')]) }}
-<h3>Batch details</h3>
-{{ table(batches, [('material_name','Material'),('batch_number','Batch'),('manufacturer_name','Manufacturer'),('warehouse_name','Warehouse'),('received_date','Received'),('expiry_date','Expiry'),('quality_status','Quality'),('quantity_available','Available')]) }}
-<h3>Outstanding payments by customer</h3>
-{{ table(outstanding, [('company_name','Customer'),('invoices','Open invoices'),('outstanding','Outstanding')]) }}
-<h3>Overdue invoices</h3>
-{{ table(overdue, [('invoice_no','Invoice'),('company_name','Customer'),('due_date','Due'),('balance','Balance'),('days_overdue','Days overdue')]) }}
-<h3>Top suppliers</h3>
-{{ table(suppliers, [('supplier_name','Supplier'),('batches_supplied','Batches'),('total_quantity','Total quantity'),('total_value','Total value')]) }}
+{% extends "base.html" %}{% from "_m.html" import table, icon %}
+{% block title %}Reports · Pharma IMS{% endblock %}
+{% block body %}
+<div class="page-head">
+    <div>
+        <h1>Reports</h1>
+    </div>
+    <div class="actions"><button class="btn" onclick="window.print()">{{ icon('printer', 'sm') }} Print</button></div>
+</div>
+
+<nav class="jump noprint" aria-label="Report sections">
+    <a href="#r-stock">{{ icon('box', 'sm') }} Stock by material</a>
+    <a href="#r-expiry">{{ icon('clock', 'sm') }} Near expiry <span class="count">{{ near|length }}</span></a>
+    <a href="#r-batches">{{ icon('flask', 'sm') }} Batch details</a>
+    <a href="#r-outstanding">{{ icon('wallet', 'sm') }} Outstanding</a>
+    <a href="#r-overdue">{{ icon('receipt', 'sm') }} Overdue <span class="count">{{ overdue|length }}</span></a>
+    <a href="#r-suppliers">{{ icon('truck', 'sm') }} Top suppliers</a>
+</nav>
+
+<section class="card" id="r-stock">
+    <div class="card-head"><h2>{{ icon('box') }} Stock by material</h2></div>
+    {{ table(stock, [('material_name','Material','strong'),('unit_of_measure','Unit'),('total_available','Usable stock'),('reorder_level','Reorder level'),('needs_reorder','Reorder?','reorder')]) }}
+</section>
+
+<section class="card" id="r-expiry">
+    <div class="card-head">
+        <h2>{{ icon('clock') }} Near-expiry stock <span class="hint">within {{ threshold }} days</span></h2>
+        {% if session.role=='Admin' %}
+        <form method="post" class="inline-form" action="{{ url_for('set_near_expiry') }}">
+            <label for="days" class="td-sub">Threshold (days)</label>
+            <input id="days" class="in-table" name="days" type="number" min="0" value="{{ threshold }}" style="width:80px">
+            <button class="btn-sm">Update</button>
+        </form>{% endif %}
+    </div>
+    {{ table(near, [('material_name','Material','strong'),('batch_number','Batch','mono'),('warehouse_name','Warehouse'),('expiry_date','Expiry'),('days_left','Days left','days'),('quantity_available','Qty')], 'None') }}
+</section>
+
+<section class="card" id="r-batches">
+    <div class="card-head"><h2>{{ icon('flask') }} Batch details</h2></div>
+    {{ table(batches, [('material_name','Material','strong'),('batch_number','Batch','mono'),('manufacturer_name','Manufacturer'),('warehouse_name','Warehouse'),('received_date','Received'),('expiry_date','Expiry'),('quality_status','Quality','badge'),('quantity_available','Available')]) }}
+</section>
+
+<div class="grid grid-2">
+    <section class="card" id="r-outstanding">
+        <div class="card-head"><h2>{{ icon('wallet') }} Outstanding by customer</h2></div>
+        {{ table(outstanding, [('company_name','Customer','strong'),('invoices','Open invoices'),('outstanding','Outstanding')], 'None') }}
+    </section>
+    <section class="card" id="r-suppliers">
+        <div class="card-head"><h2>{{ icon('truck') }} Top suppliers</h2></div>
+        {{ table(suppliers, [('supplier_name','Supplier','strong'),('batches_supplied','Batches'),('total_quantity','Total qty'),('total_value','Total value')]) }}
+    </section>
+</div>
+
+<section class="card" id="r-overdue">
+    <div class="card-head"><h2>{{ icon('receipt') }} Overdue invoices</h2></div>
+    {{ table(overdue, [('invoice_no','Invoice','mono'),('company_name','Customer','strong'),('due_date','Due'),('balance','Balance'),('days_overdue','Overdue','overdue')], 'None') }}
+</section>
 {% endblock %}

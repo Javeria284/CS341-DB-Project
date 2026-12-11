@@ -1,111 +1,82 @@
-<!doctype html>
-<html>
+{% from "_m.html" import icon %}<!doctype html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Pharma IMS</title>
-    <style>
-        body {
-            font-family: Segoe UI,Arial,sans-serif;
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 16px;
-            color: #222
-        }
-
-        nav {
-            background: #1f4e79;
-            padding: 8px 12px;
-            border-radius: 6px;
-            margin-bottom: 14px
-        }
-
-            nav a {
-                color: #fff;
-                margin-right: 14px;
-                text-decoration: none;
-                font-size: 14px
-            }
-
-            nav span {
-                float: right;
-                color: #cfe;
-                font-size: 13px
-            }
-
-        table {
-            border-collapse: collapse;
-            width: 100%;
-            margin: 8px 0 18px
-        }
-
-        th, td {
-            border: 1px solid #ccc;
-            padding: 5px 8px;
-            font-size: 14px;
-            text-align: left
-        }
-
-        th {
-            background: #eef3f8
-        }
-
-        input, select, button, textarea {
-            padding: 5px;
-            font-size: 14px;
-            margin: 2px
-        }
-
-        button {
-            cursor: pointer
-        }
-
-        .flash {
-            background: #fff3cd;
-            border: 1px solid #e0c36a;
-            padding: 8px;
-            margin-bottom: 8px;
-            border-radius: 4px
-        }
-
-        .bad {
-            color: #b00020;
-            font-weight: 600
-        }
-
-        .good {
-            color: #1b7a1b;
-            font-weight: 600
-        }
-
-        .warn {
-            color: #a56a00;
-            font-weight: 600
-        }
-
-        .box {
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            padding: 10px;
-            margin-bottom: 14px
-        }
-
-        form.inline {
-            display: inline
-        }
-
-        @media print {
-            nav, .noprint {
-                display: none
-            }
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Pharma IMS{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z'/%3E%3Cpath d='m8.5 8.5 7 7'/%3E%3C/svg%3E">
 </head>
 <body>
-    {% if session.user %}<nav>
-        {% for label, url in nav %}<a href="{{ url }}">{{ label }}</a>{% endfor %}
-        <span>{{ session.user }} ({{ session.role }}) &nbsp;<a href="{{ url_for('logout') }}">Logout</a></span>
-    </nav>{% endif %}
-    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
-    {% block body %}{% endblock %}
+{% macro flashes() %}
+{% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}
+<div class="flashes" role="status">
+    {% for cat, m in msgs %}{% set kind = 'error' if cat == 'error' else 'success' %}
+    <div class="alert alert-{{ kind }}">
+        {{ icon('alert' if kind == 'error' else 'check-circle') }}<div>{{ m }}</div>
+        <button type="button" class="x" aria-label="Dismiss" onclick="this.parentElement.remove()">{{ icon('x', 'sm') }}</button>
+    </div>{% endfor %}
+</div>{% endif %}{% endwith %}
+{% endmacro %}
+
+{% if session.user %}
+<div class="app">
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="{{ url_for('dashboard') }}">
+            <span class="brand-mark">{{ icon('pill') }}</span>
+            <span><span class="brand-name">Excipient IMS</span><br><span class="brand-sub">Inventory &amp; receivables</span></span>
+        </a>
+        <nav aria-label="Main">
+            {% for g in nav_groups %}
+            <div class="nav-group">
+                <div class="nav-title">{{ g.title }}</div>
+                {% for l in g.links %}
+                <a class="nav-link{{ ' active' if l.active }}" href="{{ l.url }}"{{ ' aria-current="page"'|safe if l.active }}>{{ icon(l.icon) }}<span>{{ l.label }}</span></a>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </nav>
+        <div class="side-user">
+            <span class="avatar">{{ session.user[:1] }}</span>
+            <div class="who"><div class="name">{{ session.user }}</div><div class="role">{{ session.role }}</div></div>
+            <a class="logout" href="{{ url_for('logout') }}" title="Log out" aria-label="Log out">{{ icon('logout') }}</a>
+        </div>
+    </aside>
+    <div class="scrim" onclick="document.body.classList.remove('nav-open')"></div>
+    <div class="main">
+        <header class="topbar">
+            <button type="button" class="btn-ghost btn-icon" aria-label="Open menu" onclick="document.body.classList.add('nav-open')">{{ icon('menu') }}</button>
+            <span class="brand-mark" style="width:30px;height:30px">{{ icon('pill') }}</span>
+            <span class="brand-name">Excipient IMS</span>
+        </header>
+        <main class="content">
+            {{ flashes() }}
+            {% block body %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% else %}
+{% block public %}<main class="content">{{ flashes() }}{% block body_public %}{% endblock %}</main>{% endblock %}
+{% endif %}
+<script>
+    // Rows with data-href open their page when clicked (but not when clicking a link/button/input inside).
+    document.addEventListener('click', function (e) {
+        var tr = e.target.closest('tr[data-href]');
+        if (!tr || e.target.closest('a,button,input,select,textarea,label,form')) return;
+        window.location = tr.dataset.href;
+    });
+    // Instant client-side filter: <input data-filter="#tableId">
+    document.querySelectorAll('[data-filter]').forEach(function (inp) {
+        var rows = document.querySelectorAll(inp.dataset.filter + ' tbody tr');
+        inp.addEventListener('input', function () {
+            var q = inp.value.trim().toLowerCase();
+            rows.forEach(function (r) { r.classList.toggle('hidden', q && r.textContent.toLowerCase().indexOf(q) === -1); });
+        });
+    });
+</script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

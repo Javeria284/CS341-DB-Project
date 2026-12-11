@@ -1,18 +1,84 @@
-{% extends "base.html" %}{% block body %}
-<h2>New inquiry</h2>
-<form method="post" class="box">
-    Customer: <select name="customer_id">{% for c in customers %}<option value="{{ c.customer_id }}" {{ 'selected' if saved.get('customer_id')|string == c.customer_id|string }}>{{ c.company_name }}{{ ' (BLOCKED)' if c.account_status=='Blocked' }}</option>{% endfor %}</select>
-    Channel: <select name="channel"><option {{ 'selected' if saved.get('channel')=='Call' }}>Call</option><option {{ 'selected' if saved.get('channel')=='Email' }}>Email</option></select>
-    Remarks: <input name="remarks" value="{{ saved.get('remarks','') }}">
-    <table>
-        <tr><th>Material</th><th>Quantity</th><th>Quoted unit price</th><th>Minimum expiry wanted</th></tr>
-        {% for i in range(6) %}
-        <tr>
-            <td><select name="m{{ i }}"><option value=""></option>{% for m in materials %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('m' ~ i)|string == m.material_id|string }}>{{ m.material_name }} ({{ m.unit_of_measure }})</option>{% endfor %}</select></td>
-            <td><input name="q{{ i }}" type="number" step="0.01" min="0" value="{{ saved.get('q' ~ i,'') }}"></td>
-            <td><input name="p{{ i }}" type="number" step="0.01" min="0" value="{{ saved.get('p' ~ i,'') }}"></td>
-            <td><input name="e{{ i }}" type="date" value="{{ saved.get('e' ~ i,'') }}"></td>
-        </tr>{% endfor %}
-    </table>
-    <button>Save inquiry</button>
-</form>{% endblock %}
+{% extends "base.html" %}{% from "_m.html" import icon %}
+{% block title %}New inquiry · Pharma IMS{% endblock %}
+{% block body %}
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="{{ url_for('orders') }}">Orders</a> {{ icon('chevron', 'sm') }} New inquiry</div>
+        <h1>New inquiry</h1>
+    </div>
+</div>
+
+<form method="post" class="card" id="inq">
+    <div class="card-body">
+        <div class="form-section">
+            <h3><span class="step">1</span> Customer</h3>
+            <div class="form-grid">
+                <div class="field span-2">
+                    <label for="customer_id" class="req">Customer</label>
+                    <select id="customer_id" name="customer_id">{% for c in customers %}<option value="{{ c.customer_id }}" {{ 'selected' if saved.get('customer_id')|string == c.customer_id|string }}>{{ c.company_name }}{{ ' — BLOCKED' if c.account_status=='Blocked' }}</option>{% endfor %}</select>
+                </div>
+                <div class="field">
+                    <label for="channel">Received by</label>
+                    <select id="channel" name="channel"><option {{ 'selected' if saved.get('channel')=='Call' }}>Call</option><option {{ 'selected' if saved.get('channel')=='Email' }}>Email</option></select>
+                </div>
+                <div class="field full">
+                    <label for="remarks">Remarks</label>
+                    <input id="remarks" name="remarks" value="{{ saved.get('remarks','') }}" placeholder="Optional">
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h3><span class="step">2</span> Materials requested</h3>
+            <div class="table-wrap">
+                <table id="lines">
+                    <thead><tr><th style="min-width:240px">Material</th><th>Quantity</th><th>Quoted unit price</th><th>Min. expiry</th><th class="num">Line total</th></tr></thead>
+                    <tbody>
+                    {% for i in range(6) %}
+                    {% set filled = saved.get('m' ~ i) or saved.get('q' ~ i) %}
+                    <tr class="line{{ ' hidden' if i > 0 and not filled }}">
+                        <td><select name="m{{ i }}" style="width:100%"><option value="">Choose a material…</option>{% for m in materials %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('m' ~ i)|string == m.material_id|string }}>{{ m.material_name }} ({{ m.unit_of_measure }})</option>{% endfor %}</select></td>
+                        <td><input class="in-table q" name="q{{ i }}" type="number" step="0.01" min="0" value="{{ saved.get('q' ~ i,'') }}" placeholder="0" style="width:110px"></td>
+                        <td><input class="in-table p" name="p{{ i }}" type="number" step="0.01" min="0" value="{{ saved.get('p' ~ i,'') }}" placeholder="0.00" style="width:130px"></td>
+                        <td><input class="in-table" name="e{{ i }}" type="date" value="{{ saved.get('e' ~ i,'') }}"></td>
+                        <td class="num lt muted">—</td>
+                    </tr>{% endfor %}
+                    </tbody>
+                    <tfoot><tr><td colspan="4"><button type="button" class="btn-sm" id="addline">{{ icon('plus', 'sm') }} Add material</button></td><td class="num" id="total">0.00</td></tr></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="card-foot">
+        <a class="btn btn-ghost" href="{{ url_for('orders') }}">Cancel</a>
+        <button class="btn-primary">{{ icon('check', 'sm') }} Save inquiry</button>
+    </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+    var rows = [].slice.call(document.querySelectorAll('#lines tr.line'));
+    var add = document.getElementById('addline');
+    var f = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function recalc() {
+        var t = 0;
+        rows.forEach(function (r) {
+            var q = parseFloat(r.querySelector('.q').value) || 0, p = parseFloat(r.querySelector('.p').value) || 0;
+            var cell = r.querySelector('.lt');
+            cell.textContent = q && p ? f.format(q * p) : '—';
+            t += q * p;
+        });
+        document.getElementById('total').textContent = f.format(t);
+        add.classList.toggle('hidden', rows.every(function (r) { return !r.classList.contains('hidden'); }));
+    }
+    add.addEventListener('click', function () {
+        var next = rows.find(function (r) { return r.classList.contains('hidden'); });
+        if (next) { next.classList.remove('hidden'); next.querySelector('select').focus(); }
+        recalc();
+    });
+    document.getElementById('lines').addEventListener('input', recalc);
+    recalc();
+})();
+</script>
+{% endblock %}

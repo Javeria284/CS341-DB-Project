@@ -1,24 +1,43 @@
-{% extends "base.html" %}{% block body %}
-<h2>Stock by batch</h2>
-<form method="get">
-    <input name="q" value="{{ q }}" placeholder="Material or batch">
-    <select name="show"><option value="available" {{ 'selected' if show!='all' }}>In stock only</option><option value="all" {{ 'selected' if show=='all' }}>All batches</option></select>
-    <button>Search</button>
-</form>
-<table>
-    <tr><th>Material</th><th>Batch</th><th>Warehouse</th><th>Received</th><th>Expiry</th><th>Available</th><th>Status</th><th></th></tr>
-    {% for r in rows %}
-    <tr>
-        <td>{{ r.material_name }}</td>
-        <td>{{ r.batch_number }}</td>
-        <td>{{ r.warehouse_name }}</td>
-        <td>{{ r.received_date }}</td>
-        <td>{{ r.expiry_date }}</td>
-        <td>{{ r.quantity_available|fmt }}</td>
-        <td class="{{ 'good' if r.state=='OK' else 'bad' }}">{{ r.state }}</td>
-        <td><a href="{{ url_for('batch_view', bid=r.batch_id) }}">Details</a></td>
-    </tr>
-    {% else %}
-    <tr><td colspan="8">No batches found.</td></tr>{% endfor %}
-</table>
+{% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
+{% block title %}Stock · Pharma IMS{% endblock %}
+{% block body %}
+<div class="page-head">
+    <div>
+        <h1>Stock</h1>
+    </div>
+    {% if session.role in ('Admin','Warehouse') %}<div class="actions"><a class="btn btn-primary" href="{{ url_for('receive') }}">{{ icon('inbox', 'sm') }} Receive stock</a></div>{% endif %}
+</div>
+
+<div class="card">
+    <form method="get" class="toolbar">
+        <nav class="tabs" aria-label="Which batches">
+            <a class="tab{{ ' active' if show != 'all' }}" href="{{ url_for('stock', q=q or None) }}">In stock</a>
+            <a class="tab{{ ' active' if show == 'all' }}" href="{{ url_for('stock', q=q or None, show='all') }}">All batches</a>
+        </nav>
+        <input type="hidden" name="show" value="{{ 'all' if show == 'all' else 'available' }}">
+        <div class="search" style="margin-left:auto">{{ icon('search') }}<input type="search" name="q" value="{{ q }}" placeholder="Material or batch" aria-label="Search stock"></div>
+        <button>Search</button>
+        {% if q %}<a class="btn btn-ghost" href="{{ url_for('stock', show=show if show == 'all' else None) }}">Clear</a>{% endif %}
+    </form>
+    {% if rows %}
+    <div class="table-wrap"><table>
+        <thead><tr><th>Material</th><th>Batch</th><th>Warehouse</th><th>Received</th><th>Expiry</th><th class="num">Available</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        {% set dl = (r.expiry_date - today).days %}
+        <tr class="clickable{{ ' row-danger' if r.state != 'OK' }}" data-href="{{ url_for('batch_view', bid=r.batch_id) }}">
+            <td class="strong">{{ r.material_name }}</td>
+            <td class="mono">{{ r.batch_number }}</td>
+            <td>{{ r.warehouse_name }}</td>
+            <td>{{ r.received_date|fmt }}</td>
+            <td>{{ r.expiry_date|fmt }}{% if r.state == 'OK' and dl < 90 %}<div class="td-sub {{ 'bad' if dl < 30 else 'warn' }}">in {{ dl }} days</div>{% endif %}</td>
+            <td class="num strong">{{ r.quantity_available|fmt }}</td>
+            <td>{{ badge(r.state) }}</td>
+            <td class="num"><a class="btn btn-sm btn-ghost" href="{{ url_for('batch_view', bid=r.batch_id) }}">Details {{ icon('chevron', 'sm') }}</a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    {% else %}{{ empty('No batches', 'box') }}{% endif %}
+</div>
 {% endblock %}

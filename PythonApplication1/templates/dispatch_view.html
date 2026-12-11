@@ -1,24 +1,60 @@
-{% extends "base.html" %}{% block body %}
-<h2>Delivery challan {{ inv.challan_no }} / Invoice {{ inv.invoice_no }}</h2>
-<div class="box">
-    Customer: <b>{{ inv.company_name }}</b> (licence {{ inv.drug_license_no }})<br>{{ inv.address or '' }}<br>
-    Order #{{ inv.order_id }} | Dispatch date: {{ inv.dispatch_date }} | Invoice date: {{ inv.invoice_date }} | Due date: {{ inv.due_date }}
+{% extends "base.html" %}{% from "_m.html" import icon, badge %}
+{% block title %}Invoice {{ inv.invoice_no }} · Pharma IMS{% endblock %}
+{% block body %}
+<div class="page-head noprint">
+    <div>
+        <div class="crumbs"><a href="{{ url_for('orders') }}">Orders</a> {{ icon('chevron', 'sm') }} <a href="{{ url_for('order_view', oid=inv.order_id) }}">#{{ inv.order_id }}</a> {{ icon('chevron', 'sm') }} {{ inv.invoice_no }}</div>
+        <div class="title-row"><h1>Challan &amp; invoice</h1>{{ badge(inv.payment_status) }}</div>
+    </div>
+    <div class="actions">
+        <a class="btn btn-ghost" href="{{ url_for('order_view', oid=inv.order_id) }}">{{ icon('arrow-left', 'sm') }} Back to order</a>
+        {% if session.role in ('Admin','Accounts') %}<a class="btn" href="{{ url_for('payment_view', did=inv.dispatch_id) }}">{{ icon('wallet', 'sm') }} Payments</a>{% endif %}
+        <button class="btn-primary" onclick="window.print()">{{ icon('printer', 'sm') }} Print</button>
+    </div>
 </div>
-<table>
-    <tr><th>Material</th><th>Batch</th><th>Manufacturer</th><th>Expiry</th><th>COA</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr>
-    {% for l in lines %}
-    <tr>
-        <td>{{ l.material_name }}</td>
-        <td>{{ l.batch_number }}</td>
-        <td>{{ l.manufacturer_name }}</td>
-        <td>{{ l.expiry_date }}</td>
-        <td>{{ l.coa_reference or '' }}</td>
-        <td>{{ l.quantity_dispatched|fmt }} {{ l.unit_of_measure }}</td>
-        <td>{{ l.quoted_unit_price|fmt }}</td>
-        <td>{{ l.line_total|fmt }}</td>
-    </tr>{% endfor %}
-    <tr><th colspan="7" style="text-align:right">Invoice total</th><th>{{ inv.invoice_amount|fmt }}</th></tr>
-</table>
-<p>Paid: {{ inv.amount_paid|fmt }} | Balance: <b>{{ inv.balance|fmt }}</b> | {{ inv.payment_status }}</p>
-<p class="noprint"><button onclick="window.print()">Print</button> <a href="{{ url_for('order_view', oid=inv.order_id) }}">Back to order</a></p>
+
+<article class="card doc">
+    <header class="doc-head">
+        <div>
+            <div class="title-row"><span class="brand-mark" style="width:32px;height:32px">{{ icon('pill') }}</span><h2>Delivery challan &amp; invoice</h2></div>
+            <div class="muted" style="margin-top:6px">Order #{{ inv.order_id }}</div>
+        </div>
+        <dl class="doc-meta">
+            <dt>Challan no.</dt><dd class="mono">{{ inv.challan_no }}</dd>
+            <dt>Invoice no.</dt><dd class="mono">{{ inv.invoice_no }}</dd>
+            <dt>Dispatch date</dt><dd>{{ inv.dispatch_date|fmt }}</dd>
+            <dt>Invoice date</dt><dd>{{ inv.invoice_date|fmt }}</dd>
+            <dt>Due date</dt><dd>{{ inv.due_date|fmt }}</dd>
+        </dl>
+    </header>
+    <div class="doc-parties">
+        <div>
+            <div class="label">Bill &amp; ship to</div>
+            <div class="strong" style="font-size:15px">{{ inv.company_name }}</div>
+            {% if inv.address %}<div class="muted">{{ inv.address }}</div>{% endif %}
+            <div class="muted">Drug licence {{ inv.drug_license_no }}</div>
+        </div>
+    </div>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Material</th><th>Batch</th><th>Manufacturer</th><th>Expiry</th><th>COA</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
+        <tbody>{% for l in lines %}
+        <tr>
+            <td class="strong">{{ l.material_name }}</td>
+            <td class="mono">{{ l.batch_number }}</td>
+            <td>{{ l.manufacturer_name }}</td>
+            <td>{{ l.expiry_date|fmt }}</td>
+            <td class="mono">{{ l.coa_reference or '—' }}</td>
+            <td class="num">{{ l.quantity_dispatched|fmt }} <span class="td-sub">{{ l.unit_of_measure }}</span></td>
+            <td class="num">{{ l.quoted_unit_price|fmt }}</td>
+            <td class="num strong">{{ l.line_total|fmt }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="doc-totals">
+        <dl>
+            <dt>Invoice total</dt><dd>{{ inv.invoice_amount|fmt }}</dd>
+            <dt>Paid</dt><dd class="good">{{ inv.amount_paid|fmt }}</dd>
+            <dt class="grand">Balance due</dt><dd class="grand">{{ inv.balance|fmt }}</dd>
+        </dl>
+    </div>
+</article>
 {% endblock %}

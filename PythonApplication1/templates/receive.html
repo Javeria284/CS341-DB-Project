@@ -1,11 +1,65 @@
-{% extends "base.html" %}{% block body %}
-<h2>Receive stock (new batch)</h2>
-<form method="post" class="box">
-    Material: <select name="material_id">{% for m in materials %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('material_id')|string == m.material_id|string }}>{{ m.material_name }}{{ ' [cold]' if m.storage_type=='Cold' }}{{ ' [controlled]' if m.is_controlled }}</option>{% endfor %}</select><br>
-    Supplier: <select name="supplier_id">{% for s in suppliers %}<option value="{{ s.supplier_id }}" {{ 'selected' if saved.get('supplier_id')|string == s.supplier_id|string }}>{{ s.supplier_name }}</option>{% endfor %}</select><br>
-    Warehouse: <select name="warehouse_id">{% for w in warehouses %}<option value="{{ w.warehouse_id }}" {{ 'selected' if saved.get('warehouse_id')|string == w.warehouse_id|string }}>{{ w.warehouse_name }}{{ ' [cold]' if w.has_cold_storage }}{{ ' [controlled]' if w.handles_controlled }}</option>{% endfor %}</select><br>
-    Batch number: <input name="batch_number" value="{{ saved.get('batch_number','') }}" required> Manufacturer: <input name="manufacturer" value="{{ saved.get('manufacturer','') }}" required><br>
-    Manufacturing date: <input type="date" name="mfg" value="{{ saved.get('mfg','') }}" required> Expiry date: <input type="date" name="expiry" value="{{ saved.get('expiry','') }}" required> Received: <input type="date" name="received" value="{{ saved.get('received', today) }}" required><br>
-    Quantity: <input name="qty" type="number" step="0.01" min="0.01" value="{{ saved.get('qty','') }}" required> Landing cost / unit: <input name="cost" type="number" step="0.01" min="0" value="{{ saved.get('cost','') }}"> COA reference: <input name="coa" value="{{ saved.get('coa','') }}"><br>
-    <button>Save batch</button>
-</form>{% endblock %}
+{% extends "base.html" %}{% from "_m.html" import icon %}
+{% block title %}Receive stock · Pharma IMS{% endblock %}
+{% block body %}
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="{{ url_for('stock') }}">Stock</a> {{ icon('chevron', 'sm') }} Receive</div>
+        <h1>Receive stock</h1>
+    </div>
+</div>
+
+<form method="post" class="card" style="max-width:960px">
+    <div class="card-body">
+        <div class="form-section">
+            <h3><span class="step">1</span> What arrived</h3>
+            <div class="form-grid">
+                <div class="field span-2">
+                    <label for="material_id" class="req">Material</label>
+                    <select id="material_id" name="material_id">{% for m in materials %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('material_id')|string == m.material_id|string }}>{{ m.material_name }}{{ ' · cold' if m.storage_type=='Cold' }}{{ ' · controlled' if m.is_controlled }}</option>{% endfor %}</select>
+                </div>
+                <div class="field">
+                    <label for="supplier_id" class="req">Supplier</label>
+                    <select id="supplier_id" name="supplier_id">{% for s in suppliers %}<option value="{{ s.supplier_id }}" {{ 'selected' if saved.get('supplier_id')|string == s.supplier_id|string }}>{{ s.supplier_name }}</option>{% endfor %}</select>
+                </div>
+                <div class="field">
+                    <label for="batch_number" class="req">Batch number</label>
+                    <input id="batch_number" name="batch_number" value="{{ saved.get('batch_number','') }}" required>
+                </div>
+                <div class="field">
+                    <label for="manufacturer" class="req">Manufacturer</label>
+                    <input id="manufacturer" name="manufacturer" value="{{ saved.get('manufacturer','') }}" required>
+                </div>
+                <div class="field">
+                    <label for="coa">COA reference</label>
+                    <input id="coa" name="coa" value="{{ saved.get('coa','') }}" >
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h3><span class="step">2</span> Dates</h3>
+            <div class="form-grid">
+                <div class="field"><label for="mfg" class="req">Manufacturing date</label><input id="mfg" type="date" name="mfg" value="{{ saved.get('mfg','') }}" required></div>
+                <div class="field"><label for="expiry" class="req">Expiry date</label><input id="expiry" type="date" name="expiry" value="{{ saved.get('expiry','') }}" required></div>
+                <div class="field"><label for="received" class="req">Received on</label><input id="received" type="date" name="received" value="{{ saved.get('received', today) }}" required></div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h3><span class="step">3</span> Quantity and storage</h3>
+            <div class="form-grid">
+                <div class="field"><label for="qty" class="req">Quantity received</label><input id="qty" name="qty" type="number" step="0.01" min="0.01" value="{{ saved.get('qty','') }}" required></div>
+                <div class="field"><label for="cost">Landing cost / unit</label><input id="cost" name="cost" type="number" step="0.01" min="0" value="{{ saved.get('cost','') }}"></div>
+                <div class="field">
+                    <label for="warehouse_id" class="req">Warehouse</label>
+                    <select id="warehouse_id" name="warehouse_id">{% for w in warehouses %}<option value="{{ w.warehouse_id }}" {{ 'selected' if saved.get('warehouse_id')|string == w.warehouse_id|string }}>{{ w.warehouse_name }}{{ ' · cold' if w.has_cold_storage }}{{ ' · controlled' if w.handles_controlled }}</option>{% endfor %}</select>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card-foot">
+        <a class="btn btn-ghost" href="{{ url_for('stock') }}">Cancel</a>
+        <button class="btn-primary">{{ icon('check', 'sm') }} Save batch</button>
+    </div>
+</form>
+{% endblock %}

@@ -1,19 +1,50 @@
-{% extends "base.html" %}{% block body %}
-<h2>Invoices and payments</h2>
-<p><a href="{{ url_for('payments', show='due') }}">Outstanding only</a> | <a href="{{ url_for('payments', show='all') }}">All invoices</a></p>
-<table>
-    <tr><th>Invoice</th><th>Customer</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th><th></th></tr>
-    {% for r in rows %}
-    <tr>
-        <td>{{ r.invoice_no }}</td>
-        <td>{{ r.company_name }}</td>
-        <td class="{{ 'bad' if r.balance>0 and r.due_date < today }}">{{ r.due_date }}</td>
-        <td>{{ r.invoice_amount|fmt }}</td>
-        <td>{{ r.amount_paid|fmt }}</td>
-        <td>{{ r.balance|fmt }}</td>
-        <td>{{ r.payment_status }}</td>
-        <td><a href="{{ url_for('payment_view', did=r.dispatch_id) }}">Open</a></td>
-    </tr>
-    {% else %}
-    <tr><td colspan="8">Nothing to show.</td></tr>{% endfor %}
-</table>{% endblock %}
+{% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
+{% block title %}Payments · Pharma IMS{% endblock %}
+{% block body %}
+{% set outstanding = rows|sum(attribute='balance') %}
+{% set late = rows|selectattr('balance', 'gt', 0)|selectattr('due_date', 'lt', today)|list %}
+<div class="page-head">
+    <div>
+        <h1>Invoices &amp; payments</h1>
+    </div>
+</div>
+
+<div class="kpis" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+    <div class="kpi"><span class="kpi-icon tone-brand">{{ icon('receipt') }}</span>
+        <div><div class="label">{{ 'Open invoices' if show == 'due' else 'Invoices' }}</div><div class="value">{{ rows|length }}</div></div></div>
+    <div class="kpi"><span class="kpi-icon tone-amber">{{ icon('wallet') }}</span>
+        <div><div class="label">Outstanding</div><div class="value">{{ outstanding|fmt if rows else '0.00' }}</div></div></div>
+    <div class="kpi"><span class="kpi-icon {{ 'tone-red' if late else 'tone-green' }}">{{ icon('clock') }}</span>
+        <div><div class="label">Overdue</div><div class="value">{{ late|length }}</div></div></div>
+</div>
+
+<div class="card">
+    <div class="toolbar">
+        <nav class="tabs" aria-label="Which invoices">
+            <a class="tab{{ ' active' if show != 'all' }}" href="{{ url_for('payments', show='due') }}">Outstanding</a>
+            <a class="tab{{ ' active' if show == 'all' }}" href="{{ url_for('payments', show='all') }}">All invoices</a>
+        </nav>
+        <div class="search" style="margin-left:auto">{{ icon('search') }}<input type="search" placeholder="Search" data-filter="#pay-table" aria-label="Search invoices"></div>
+    </div>
+    {% if rows %}
+    <div class="table-wrap"><table id="pay-table">
+        <thead><tr><th>Invoice</th><th>Customer</th><th>Due date</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        {% set is_late = r.balance > 0 and r.due_date < today %}
+        <tr class="clickable{{ ' row-danger' if is_late }}" data-href="{{ url_for('payment_view', did=r.dispatch_id) }}">
+            <td class="mono strong">{{ r.invoice_no }}</td>
+            <td>{{ r.company_name }}</td>
+            <td>{{ r.due_date|fmt }}{% if is_late %}<div class="td-sub bad">{{ (today - r.due_date).days }} days late</div>{% endif %}</td>
+            <td class="num">{{ r.invoice_amount|fmt }}</td>
+            <td class="num">{{ r.amount_paid|fmt }}</td>
+            <td class="num strong">{{ r.balance|fmt }}</td>
+            <td>{{ badge(r.payment_status) }}</td>
+            <td class="num"><a class="btn btn-sm btn-ghost" href="{{ url_for('payment_view', did=r.dispatch_id) }}">Open {{ icon('chevron', 'sm') }}</a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    {% else %}{{ empty('None', 'check-circle') }}{% endif %}
+</div>
+{% endblock %}

@@ -1,54 +1,112 @@
-{% extends "base.html" %}{% from "_m.html" import table %}{% block body %}
-<h2>Order #{{ o.order_id }} - {{ o.company_name }}</h2>
-<div class="box">
-    Status: <b>{{ o.order_status }}</b> | Inquiry: {{ o.inquiry_date }} ({{ o.inquiry_channel }}) | Quoted: {{ o.quotation_date or '-' }} | Accepted: {{ o.accepted_date or '-' }} | Credit: {{ o.credit_days }} days<br>
-    {% if session.role in ('Admin','Sales') %}
-    {% if o.order_status=='Inquiry' %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='quote') }}"><button>Mark as quoted</button></form>{% endif %}
-    {% if o.order_status=='Quoted' %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='accept') }}"><button>Customer accepted</button></form>{% endif %}
-    {% if o.order_status in ('Inquiry','Quoted','Accepted') %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='cancel') }}" onsubmit="return confirm('Cancel this order?')"><button>Cancel order</button></form>{% endif %}
-    {% endif %}
-    {% if session.role in ('Admin','Warehouse') and o.order_status in ('Accepted','Partially Delivered') %}<a href="{{ url_for('dispatch_new', oid=o.order_id) }}"><b>Prepare dispatch</b></a>{% endif %}
-</div>
-{% if o.remarks %}<div class="box"><b>Remarks</b><div style="white-space:pre-line">{{ o.remarks }}</div></div>{% endif %}
-<h3>Items</h3>
-{% if editable %}<p>Quantities, prices and minimum expiry can be changed until the customer accepts.</p>{% endif %}
-<table>
-    <tr><th>Material</th><th>Requested</th><th>Unit price</th><th>Min expiry</th><th>Dispatched</th>{% if editable %}<th>Actions</th>{% endif %}</tr>
-    {% for i in items %}
-    <tr>
-        <td>{{ i.material_name }}</td>
-        {% if editable %}
-        <td><input form="e{{ i.material_id }}" name="qty" type="number" step="0.01" min="0.01" value="{{ i.quantity_requested }}" style="width:90px"> {{ i.unit_of_measure }}</td>
-        <td><input form="e{{ i.material_id }}" name="price" type="number" step="0.01" min="0" value="{{ i.quoted_unit_price }}" style="width:90px"></td>
-        <td><input form="e{{ i.material_id }}" name="min_expiry" type="date" value="{{ i.min_expiry_required or '' }}"></td>
-        <td>{{ i.dispatched|fmt }}</td>
-        <td>
-            <form id="e{{ i.material_id }}" class="inline" method="post" action="{{ url_for('order_item_save', oid=o.order_id) }}"><input type="hidden" name="material_id" value="{{ i.material_id }}"><button>Save</button></form>
-            <form class="inline" method="post" action="{{ url_for('order_item_delete', oid=o.order_id, mid=i.material_id) }}" onsubmit="return confirm('Remove this line?')"><button>Remove</button></form>
-        </td>
-        {% else %}
-        <td>{{ i.quantity_requested|fmt }} {{ i.unit_of_measure }}</td>
-        <td>{{ i.quoted_unit_price|fmt }}</td>
-        <td>{{ i.min_expiry_required or '' }}</td>
-        <td>{{ i.dispatched|fmt }}</td>
+{% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
+{% block title %}Order #{{ o.order_id }} · Pharma IMS{% endblock %}
+{% block body %}
+{% set st = o.order_status %}
+{% set can_sell = session.role in ('Admin','Sales') %}
+{% set can_ship = session.role in ('Admin','Warehouse') and st in ('Accepted','Partially Delivered') %}
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="{{ url_for('orders') }}">Orders</a> {{ icon('chevron', 'sm') }} #{{ o.order_id }}</div>
+        <div class="title-row"><h1>Order #{{ o.order_id }}</h1>{{ badge(st) }}</div>
+        <div class="sub">{{ o.company_name }} · {{ o.credit_days }}-day credit</div>
+    </div>
+    <div class="actions">
+        {% if can_sell %}
+            {% if st in ('Inquiry','Quoted','Accepted') %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='cancel') }}" onsubmit="return confirm('Cancel this order? This cannot be undone.')"><button class="btn-danger">{{ icon('x', 'sm') }} Cancel order</button></form>{% endif %}
+            {% if st=='Inquiry' %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='quote') }}"><button class="btn-primary">{{ icon('send', 'sm') }} Mark as quoted</button></form>{% endif %}
+            {% if st=='Quoted' %}<form class="inline" method="post" action="{{ url_for('order_action', oid=o.order_id, action='accept') }}"><button class="btn-success">{{ icon('check', 'sm') }} Customer accepted</button></form>{% endif %}
         {% endif %}
-    </tr>{% endfor %}
-</table>
-{% if editable and free %}
-<form method="post" class="box" action="{{ url_for('order_item_save', oid=o.order_id) }}">
-    <b>Add a material</b><br>
-    <select name="material_id">{% for m in free %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('material_id')|string == m.material_id|string }}>{{ m.material_name }} ({{ m.unit_of_measure }})</option>{% endfor %}</select>
-    Quantity: <input name="qty" type="number" step="0.01" min="0.01" value="{{ saved.get('qty','') }}" required>
-    Unit price: <input name="price" type="number" step="0.01" min="0" value="{{ saved.get('price','') }}">
-    Min expiry: <input name="min_expiry" type="date" value="{{ saved.get('min_expiry','') }}">
-    <button>Add line</button>
-</form>{% endif %}
-<h3>Dispatches and invoices</h3>
-<table>
-    <tr><th>Challan</th><th>Invoice</th><th>Date</th><th>Amount</th><th>Paid</th><th>Status</th><th></th></tr>
-    {% for v in invoices %}
-    <tr><td>{{ v.challan_no }}</td><td>{{ v.invoice_no }}</td><td>{{ v.invoice_date }}</td><td>{{ v.invoice_amount|fmt }}</td><td>{{ v.amount_paid|fmt }}</td><td>{{ v.payment_status }}</td><td><a href="{{ url_for('dispatch_view', did=v.dispatch_id) }}">View</a></td></tr>
-    {% else %}
-    <tr><td colspan="7">No dispatches yet.</td></tr>{% endfor %}
-</table>
+        {% if can_ship %}<a class="btn btn-primary" href="{{ url_for('dispatch_new', oid=o.order_id) }}">{{ icon('truck', 'sm') }} Prepare dispatch</a>{% endif %}
+    </div>
+</div>
+
+{% if st == 'Cancelled' %}<div class="alert alert-error" style="margin-bottom:20px">{{ icon('alert') }}<div>Cancelled.</div></div>{% endif %}
+
+{% set order = ['Inquiry','Quoted','Accepted','Partially Delivered','Delivered'] %}
+{% set cur = order.index(st) if st in order else (2 if o.accepted_date else 1 if o.quotation_date else 0) %}
+{% set steps = [('Inquiry', (o.inquiry_date|fmt) ~ ' · ' ~ o.inquiry_channel),
+                ('Quoted', o.quotation_date|fmt if o.quotation_date else ''),
+                ('Accepted', o.accepted_date|fmt if o.accepted_date else ''),
+                ('Dispatching', 'Partly sent' if st == 'Partially Delivered' else ''),
+                ('Delivered', '')] %}
+<div class="card">
+    <div class="stepper">
+        {% for label, when in steps %}
+        {% set done = loop.index0 < cur or st == 'Delivered' %}
+        {% set current = loop.index0 == cur and st not in ('Delivered','Cancelled') %}
+        {% if not loop.first %}<div class="step-line{{ ' done' if loop.index0 <= cur or st == 'Delivered' }}"></div>{% endif %}
+        <div class="step-item{{ ' done' if done }}{{ ' current' if current }}">
+            <span class="step-dot">{% if done %}{{ icon('check') }}{% else %}{{ loop.index }}{% endif %}</span>
+            <span>{{ label }}{% if when %}<span class="when">{{ when }}</span>{% endif %}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% if o.remarks %}
+<div class="card"><div class="card-head"><h2>Remarks</h2></div><div class="card-body"><div class="remarks">{{ o.remarks }}</div></div></div>
+{% endif %}
+
+<section class="card">
+    <div class="card-head">
+        <h2>{{ icon('flask') }} Items <span class="count">{{ items|length }}</span></h2>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Material</th><th class="{{ '' if editable else 'num' }}">Requested</th><th class="{{ '' if editable else 'num' }}">Unit price</th><th>Min. expiry</th>{% if not editable %}<th class="num">Line total</th>{% endif %}<th style="min-width:160px">Dispatched</th>{% if editable %}<th></th>{% endif %}</tr></thead>
+            <tbody>
+            {% set ns = namespace(total=0) %}
+            {% for i in items %}
+            {% set ns.total = ns.total + i.quantity_requested * i.quoted_unit_price %}
+            {% set pct = ((i.dispatched / i.quantity_requested * 100) if i.quantity_requested else 0)|float %}
+            <tr>
+                <td class="strong">{{ i.material_name }}</td>
+                {% if editable %}
+                <td><input class="in-table" form="e{{ i.material_id }}" name="qty" type="number" step="0.01" min="0.01" value="{{ i.quantity_requested }}" style="width:100px"> <span class="td-sub">{{ i.unit_of_measure }}</span></td>
+                <td><input class="in-table" form="e{{ i.material_id }}" name="price" type="number" step="0.01" min="0" value="{{ i.quoted_unit_price }}" style="width:110px"></td>
+                <td><input class="in-table" form="e{{ i.material_id }}" name="min_expiry" type="date" value="{{ i.min_expiry_required or '' }}"></td>
+                {% else %}
+                <td class="num">{{ i.quantity_requested|fmt }} <span class="td-sub">{{ i.unit_of_measure }}</span></td>
+                <td class="num">{{ i.quoted_unit_price|fmt }}</td>
+                <td>{{ i.min_expiry_required|fmt if i.min_expiry_required else '—' }}</td>
+                <td class="num strong">{{ (i.quantity_requested * i.quoted_unit_price)|fmt }}</td>
+                {% endif %}
+                <td><div class="bar-row"><div class="bar {{ 'green' if pct >= 100 }}"><span style="width: {{ [pct, 100]|min }}%"></span></div><span class="td-sub" style="white-space:nowrap">{{ i.dispatched|fmt }}</span></div></td>
+                {% if editable %}
+                <td><div class="cell-actions">
+                    <form id="e{{ i.material_id }}" class="inline" method="post" action="{{ url_for('order_item_save', oid=o.order_id) }}"><input type="hidden" name="material_id" value="{{ i.material_id }}"><button class="btn-sm">Save</button></form>
+                    <form class="inline" method="post" action="{{ url_for('order_item_delete', oid=o.order_id, mid=i.material_id) }}" onsubmit="return confirm('Remove this line?')"><button class="btn-sm btn-danger btn-icon" title="Remove line" aria-label="Remove line">{{ icon('trash', 'sm') }}</button></form>
+                </div></td>
+                {% endif %}
+            </tr>{% endfor %}
+            </tbody>
+            {% if not editable %}<tfoot><tr><td colspan="4" style="text-align:right">Order value</td><td class="num">{{ ns.total|fmt }}</td><td></td></tr></tfoot>{% endif %}
+        </table>
+    </div>
+    {% if editable and free %}
+    <form method="post" class="card-foot" style="justify-content:flex-start" action="{{ url_for('order_item_save', oid=o.order_id) }}">
+        
+        <select name="material_id" aria-label="Material">{% for m in free %}<option value="{{ m.material_id }}" {{ 'selected' if saved.get('material_id')|string == m.material_id|string }}>{{ m.material_name }} ({{ m.unit_of_measure }})</option>{% endfor %}</select>
+        <input name="qty" type="number" step="0.01" min="0.01" value="{{ saved.get('qty','') }}" placeholder="Quantity" required style="width:110px" aria-label="Quantity">
+        <input name="price" type="number" step="0.01" min="0" value="{{ saved.get('price','') }}" placeholder="Unit price" style="width:120px" aria-label="Unit price">
+        <input name="min_expiry" type="date" value="{{ saved.get('min_expiry','') }}" aria-label="Minimum expiry" title="Minimum expiry wanted">
+        <button class="btn-primary">{{ icon('plus', 'sm') }} Add line</button>
+    </form>{% endif %}
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>{{ icon('receipt') }} Dispatches and invoices <span class="count">{{ invoices|length }}</span></h2>
+        {% if can_ship %}<a class="btn btn-sm" href="{{ url_for('dispatch_new', oid=o.order_id) }}">{{ icon('truck', 'sm') }} New dispatch</a>{% endif %}</div>
+    {% if invoices %}
+    <div class="table-wrap"><table>
+        <thead><tr><th>Challan</th><th>Invoice</th><th>Date</th><th class="num">Amount</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead>
+        <tbody>{% for v in invoices %}
+        <tr class="clickable" data-href="{{ url_for('dispatch_view', did=v.dispatch_id) }}">
+            <td class="mono">{{ v.challan_no }}</td><td class="mono strong">{{ v.invoice_no }}</td><td>{{ v.invoice_date|fmt }}</td>
+            <td class="num">{{ v.invoice_amount|fmt }}</td><td class="num">{{ v.amount_paid|fmt }}</td><td>{{ badge(v.payment_status) }}</td>
+            <td class="num"><a class="btn btn-sm btn-ghost" href="{{ url_for('dispatch_view', did=v.dispatch_id) }}">View {{ icon('chevron', 'sm') }}</a></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty('None yet', 'truck') }}{% endif %}
+</section>
 {% endblock %}

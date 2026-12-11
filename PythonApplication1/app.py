@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -56,7 +56,7 @@ def db_error(e):
         msg = "A value is not allowed (rule: %s)." % e.diag.constraint_name
     elif code == "23502":
         msg = "%s is required." % e.diag.column_name
-    flash(msg)
+    flash(msg, "error")
     return redirect(request.referrer or url_for("dashboard"))
 
 
@@ -65,7 +65,7 @@ def guard(roles):
     if "user" not in session:
         return redirect(url_for("login"))
     if roles and session["role"] not in roles:
-        flash("You do not have access to that page.")
+        flash("You do not have access to that page.", "error")
         return redirect(url_for("dashboard"))
 
 
@@ -86,27 +86,56 @@ def fmt(v):
         return "Yes" if v else "No"
     if isinstance(v, Decimal):
         return f"{v:,.2f}"
+    if isinstance(v, (date, datetime)):
+        return v.strftime("%d %b %Y")
     return v
 
 
 @app.context_processor
 def inject():
     role = session.get("role")
-    items = [
-        ("Dashboard", url_for("dashboard"), None),
-        ("Orders", url_for("orders"), ("Admin", "Sales", "Warehouse", "Accounts")),
-        ("Stock", url_for("stock"), ("Admin", "Warehouse", "Sales")),
-        ("Receive stock", url_for("receive"), ("Admin", "Warehouse")),
-        ("Payments", url_for("payments"), ("Admin", "Accounts")),
-        ("Customers", url_for("master_list", name="customers"), MASTERS["customers"]["read"]),
-        ("Suppliers", url_for("master_list", name="suppliers"), MASTERS["suppliers"]["read"]),
-        ("Materials", url_for("master_list", name="materials"), MASTERS["materials"]["read"]),
-        ("Warehouses", url_for("master_list", name="warehouses"), MASTERS["warehouses"]["read"]),
-        ("Reports", url_for("reports"), None),
-        ("Users", url_for("users"), ("Admin",)),
+    m = lambda n: url_for("master_list", name=n)
+    groups = [
+        ("Overview", [
+            ("Dashboard", url_for("dashboard"), None, "home", ["/dashboard"]),
+            ("Reports", url_for("reports"), None, "chart", ["/reports"]),
+        ]),
+        ("Sales", [
+            ("Orders", url_for("orders"), ("Admin", "Sales", "Warehouse", "Accounts"), "clipboard",
+             ["/orders", "/dispatch"]),
+            ("New inquiry", url_for("order_new"), ("Admin", "Sales"), "plus", []),
+        ]),
+        ("Inventory", [
+            ("Stock", url_for("stock"), ("Admin", "Warehouse", "Sales"), "box", ["/stock", "/batch"]),
+            ("Receive stock", url_for("receive"), ("Admin", "Warehouse"), "inbox", ["/receive"]),
+        ]),
+        ("Finance", [
+            ("Payments", url_for("payments"), ("Admin", "Accounts"), "wallet", ["/payments"]),
+        ]),
+        ("Master data", [
+            ("Customers", m("customers"), MASTERS["customers"]["read"], "users", [m("customers")]),
+            ("Suppliers", m("suppliers"), MASTERS["suppliers"]["read"], "truck", [m("suppliers")]),
+            ("Materials", m("materials"), MASTERS["materials"]["read"], "flask", [m("materials")]),
+            ("Warehouses", m("warehouses"), MASTERS["warehouses"]["read"], "building", [m("warehouses")]),
+        ]),
+        ("Admin", [
+            ("Users", url_for("users"), ("Admin",), "key", ["/users"]),
+        ]),
     ]
-    nav = [(l, u) for l, u, r in items if r is None or role in r]
-    return dict(nav=nav, today=date.today(), saved=session.pop("_form", {}))
+    path = request.path
+    nav_groups = []
+    for title, items in groups:
+        links = [dict(label=l, url=u, icon=i,
+                      active=(path == u) or any(path.startswith(p) for p in pre))
+                 for l, u, r, i, pre in items if r is None or role in r]
+        for k in links:          # /orders/new belongs to "New inquiry", not "Orders"
+            if k["label"] == "Orders" and path == url_for("order_new"):
+                k["active"] = False
+        if links:
+            nav_groups.append(dict(title=title, links=links))
+    nav = [(k["label"], k["url"]) for g in nav_groups for k in g["links"]]
+    return dict(nav=nav, nav_groups=nav_groups, today=date.today(),
+                saved=session.pop("_form", {}))
 
 
 def num(v):
@@ -122,7 +151,7 @@ def num(v):
 @app.errorhandler(ValueError)
 def value_error(e):
     keep_form()
-    flash(str(e))
+    flash(str(e), "error")
     return redirect(request.referrer or url_for("dashboard"))
 
 
@@ -137,7 +166,9 @@ def login():
         if u:
             session["user"], session["role"] = u["username"], u["role"]
             return redirect(url_for("dashboard"))
-        flash("Wrong username or password")
+        flash("Wrong username or password", "error")
+    elif "user" in session:
+        return redirect(url_for("dashboard"))
     return render_template("login.html")
 
 
@@ -346,7 +377,9 @@ def orders():
         sql += "WHERE so.order_status = %s "
         params = (status,)
     rows = query(sql + "ORDER BY so.order_id DESC", params)
-    return render_template("orders.html", rows=rows, status=status)
+    counts = {r["order_status"]: r["n"] for r in query(
+        "SELECT order_status, COUNT(*) AS n FROM sales_order GROUP BY order_status")}
+    return render_template("orders.html", rows=rows, status=status, counts=counts)
 
 
 @app.route("/orders/new", methods=["GET", "POST"])
@@ -361,11 +394,11 @@ def order_new():
                               f.get(f"e{i}") or None))
         if not items:
             keep_form()
-            flash("Add at least one material to the order.")
+            flash("Add at least one material to the order.", "error")
             return redirect(url_for("order_new"))
         if len({i[0] for i in items}) < len(items):
             keep_form()
-            flash("A material can appear only once per order.")
+            flash("A material can appear only once per order.", "error")
             return redirect(url_for("order_new"))
         conn = connect()
         try:
@@ -478,7 +511,7 @@ def dispatch_new(oid):
     o = query("SELECT so.*, c.company_name FROM sales_order so JOIN customer c "
               "ON c.customer_id = so.customer_id WHERE so.order_id = %s", (oid,), fetch="one") or abort(404)
     if o["order_status"] not in ("Accepted", "Partially Delivered"):
-        flash("Only Accepted or Partially Delivered orders can be dispatched.")
+        flash("Only Accepted or Partially Delivered orders can be dispatched.", "error")
         return redirect(url_for("order_view", oid=oid))
     if request.method == "POST":
         lines = []
@@ -487,7 +520,7 @@ def dispatch_new(oid):
                 lines.append({"batch_id": int(k[4:]), "qty": str(num(v))})
         if not lines:
             keep_form()
-            flash("Enter a quantity for at least one batch.")
+            flash("Enter a quantity for at least one batch.", "error")
             return redirect(url_for("dispatch_new", oid=oid))
         row = query("SELECT fn_create_dispatch(%s, %s::jsonb, %s::date) AS id",
                     (oid, json.dumps(lines), request.form["dispatch_date"]),
