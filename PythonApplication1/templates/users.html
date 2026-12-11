@@ -1,29 +1,47 @@
-{% extends "base.html" %}{% block body %}
-<h2>Users</h2>
-<table>
-    <tr><th>Username</th><th>Full name</th><th>Role</th><th>Actions</th></tr>
-    {% for r in rows %}
-    <tr>
-        <td>{{ r.username }}</td>
-        <td>{{ r.full_name or '' }}</td>
-        <td>{{ r.role }}</td>
-        <td>
-            <a href="{{ url_for('users', edit=r.user_id) }}">Edit</a>
-            <form class="inline" method="post" action="{{ url_for('user_password', uid=r.user_id) }}"><input name="new_password" type="password" placeholder="New password" minlength="6" required style="width:120px"><button>Change password</button></form>
-            <form class="inline" method="post" action="{{ url_for('user_delete', uid=r.user_id) }}" onsubmit="return confirm('Delete this user?')"><button>Delete</button></form>
-        </td>
-    </tr>{% endfor %}
-</table>
-<div class="box">
-    <h3>{{ 'Edit user ' ~ edit.username if edit else 'Add user' }}</h3>
-    <form method="post" action="{{ url_for('user_save') }}">
-        {% if edit %}<input type="hidden" name="id" value="{{ edit.user_id }}">{% else %}
-        <label>Username: <input name="username" value="{{ saved.get('username','') }}" required></label><br>
-        <label>Password (6+ characters): <input name="password" type="password" minlength="6" required></label><br>{% endif %}
-        {% set cur_name = saved.get('full_name') if saved else (edit.full_name if edit else '') %}
-        {% set cur_role = saved.get('role') if saved else (edit.role if edit else 'Sales') %}
-        <label>Full name: <input name="full_name" value="{{ cur_name or '' }}"></label><br>
-        <label>Role: <select name="role">{% for r in ['Admin','Sales','Warehouse','Accounts'] %}<option {{ 'selected' if cur_role == r }}>{{ r }}</option>{% endfor %}</select></label><br>
-        <button>{{ 'Update' if edit else 'Add user' }}</button>{% if edit %} <a href="{{ url_for('users') }}">Cancel</a>{% endif %}
-    </form>
-</div>{% endblock %}
+{% extends "base.html" %}{% from "_m.html" import icon, badge %}
+{% block title %}Users · Pharma IMS{% endblock %}
+{% block body %}
+<div class="page-head">
+    <div>
+        <h1>Users</h1>
+    </div>
+</div>
+
+<div class="split">
+    <section class="card">
+        <div class="card-head"><h2>{{ icon('users') }} Accounts <span class="count">{{ rows|length }}</span></h2></div>
+        <div class="table-wrap"><table>
+            <thead><tr><th>User</th><th>Role</th><th>Password</th><th></th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr{% if edit and r.user_id == edit.user_id %} style="background:var(--brand-soft)"{% endif %}>
+                <td><div class="title-row" style="gap:10px"><span class="avatar" style="width:30px;height:30px;font-size:12px">{{ r.username[:1] }}</span>
+                    <div><div class="strong">{{ r.username }}{% if r.username == session.user %} <span class="td-sub">(you)</span>{% endif %}</div><div class="td-sub">{{ r.full_name or '—' }}</div></div></div></td>
+                <td>{{ badge(r.role) }}</td>
+                <td><form class="inline-form" method="post" action="{{ url_for('user_password', uid=r.user_id) }}"><input class="in-table" name="new_password" type="password" placeholder="New password" minlength="6" required style="width:140px" aria-label="New password for {{ r.username }}"><button class="btn-sm">Set</button></form></td>
+                <td><div class="cell-actions">
+                    <a class="btn btn-sm" href="{{ url_for('users', edit=r.user_id) }}">{{ icon('edit', 'sm') }} Edit</a>
+                    {% if r.username != session.user %}<form class="inline" method="post" action="{{ url_for('user_delete', uid=r.user_id) }}" onsubmit="return confirm('Delete this user?')"><button class="btn-sm btn-danger btn-icon" title="Delete user" aria-label="Delete user">{{ icon('trash', 'sm') }}</button></form>{% endif %}
+                </div></td>
+            </tr>{% endfor %}
+            </tbody>
+        </table></div>
+    </section>
+
+    <aside class="sticky">
+        <form method="post" class="card" action="{{ url_for('user_save') }}">
+            <div class="card-head"><h2>{{ icon('edit' if edit else 'plus') }} {{ 'Edit ' ~ edit.username if edit else 'Add user' }}</h2>{% if edit %}<a class="btn btn-sm btn-ghost" href="{{ url_for('users') }}">Cancel</a>{% endif %}</div>
+            <div class="card-body" style="display:grid;gap:14px">
+                {% if edit %}<input type="hidden" name="id" value="{{ edit.user_id }}">{% else %}
+                <div class="field"><label for="u-name" class="req">Username</label><input id="u-name" name="username" value="{{ saved.get('username','') }}" required></div>
+                <div class="field"><label for="u-pw" class="req">Password</label><input id="u-pw" name="password" type="password" minlength="6" required placeholder="6+ characters"></div>{% endif %}
+                {% set cur_name = saved.get('full_name') if saved else (edit.full_name if edit else '') %}
+                {% set cur_role = saved.get('role') if saved else (edit.role if edit else 'Sales') %}
+                <div class="field"><label for="u-full">Full name</label><input id="u-full" name="full_name" value="{{ cur_name or '' }}"></div>
+                <div class="field"><label for="u-role">Role</label><select id="u-role" name="role">{% for r in ['Admin','Sales','Warehouse','Accounts'] %}<option {{ 'selected' if cur_role == r }}>{{ r }}</option>{% endfor %}</select></div>
+            </div>
+            <div class="card-foot"><button class="btn-primary" style="width:100%">{{ icon('check', 'sm') }} {{ 'Save changes' if edit else 'Add user' }}</button></div>
+        </form>
+    </aside>
+</div>
+{% endblock %}

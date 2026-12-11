@@ -1,25 +1,42 @@
-{% extends "base.html" %}{% block body %}
-<h2>Orders</h2>
-<form method="get">
-    <select name="status">
-        <option value="">All statuses</option>
-        {% for s in ['Inquiry','Quoted','Accepted','Partially Delivered','Delivered','Cancelled'] %}
-        <option {{ 'selected' if s==status }}>{{ s }}</option>{% endfor %}
-    </select><button>Filter</button>
-    {% if session.role in ('Admin','Sales') %}<a href="{{ url_for('order_new') }}"><b>+ New inquiry</b></a>{% endif %}
-</form>
-<table>
-    <tr><th>#</th><th>Customer</th><th>Inquiry date</th><th>Channel</th><th>Items</th><th>Status</th><th></th></tr>
-    {% for r in rows %}
-    <tr>
-        <td>{{ r.order_id }}</td>
-        <td>{{ r.company_name }}</td>
-        <td>{{ r.inquiry_date }}</td>
-        <td>{{ r.inquiry_channel }}</td>
-        <td>{{ r['items'] }}</td>
-        <td>{{ r.order_status }}</td>
-        <td><a href="{{ url_for('order_view', oid=r.order_id) }}">Open</a></td>
-    </tr>
-    {% else %}
-    <tr><td colspan="7">No orders.</td></tr>{% endfor %}
-</table>{% endblock %}
+{% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
+{% block title %}Orders · Pharma IMS{% endblock %}
+{% block body %}
+<div class="page-head">
+    <div>
+        <h1>Orders</h1>
+    </div>
+    {% if session.role in ('Admin','Sales') %}<div class="actions"><a class="btn btn-primary" href="{{ url_for('order_new') }}">{{ icon('plus', 'sm') }} New inquiry</a></div>{% endif %}
+</div>
+
+<div class="card">
+    <div class="toolbar">
+        <nav class="tabs" aria-label="Filter by status">
+            <a class="tab{{ ' active' if not status }}" href="{{ url_for('orders') }}">All <span class="count">{{ counts.values()|sum }}</span></a>
+            {% for s in ['Inquiry','Quoted','Accepted','Partially Delivered','Delivered','Cancelled'] %}
+            <a class="tab{{ ' active' if s == status }}" href="{{ url_for('orders', status=s) }}">{{ s }} <span class="count">{{ counts.get(s, 0) }}</span></a>
+            {% endfor %}
+        </nav>
+        <div class="search" style="margin-left:auto">{{ icon('search') }}<input type="search" placeholder="Search" data-filter="#orders-table" aria-label="Search orders"></div>
+    </div>
+    {% if rows %}
+    <div class="table-wrap">
+        <table id="orders-table">
+            <thead><tr><th>Order</th><th>Customer</th><th>Inquiry date</th><th>Channel</th><th class="num">Items</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr class="clickable" data-href="{{ url_for('order_view', oid=r.order_id) }}">
+                <td class="strong mono">#{{ r.order_id }}</td>
+                <td class="strong">{{ r.company_name }}</td>
+                <td>{{ r.inquiry_date|fmt }}</td>
+                <td><span class="tag">{{ r.inquiry_channel }}</span></td>
+                <td class="num">{{ r['items'] }}</td>
+                <td>{{ badge(r.order_status) }}</td>
+                <td class="num"><a class="btn btn-sm btn-ghost" href="{{ url_for('order_view', oid=r.order_id) }}">Open {{ icon('chevron', 'sm') }}</a></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}{{ empty('No orders', 'clipboard') }}{% endif %}
+</div>
+{% endblock %}

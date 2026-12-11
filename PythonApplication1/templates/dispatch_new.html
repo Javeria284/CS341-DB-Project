@@ -1,28 +1,76 @@
-{% extends "base.html" %}{% block body %}
-<h2>Dispatch for order #{{ o.order_id }} - {{ o.company_name }}</h2>
-<p>Batches marked <b>FIFO</b> are the oldest-first suggestion and are pre-filled. If the customer asked for a particular batch, clear the FIFO quantities and type the quantity next to the batch they want. Expired and quarantined batches are never listed.</p>
+{% extends "base.html" %}{% from "_m.html" import icon, empty %}
+{% block title %}Dispatch · Order #{{ o.order_id }} · Pharma IMS{% endblock %}
+{% block body %}
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="{{ url_for('orders') }}">Orders</a> {{ icon('chevron', 'sm') }} <a href="{{ url_for('order_view', oid=o.order_id) }}">#{{ o.order_id }}</a> {{ icon('chevron', 'sm') }} Dispatch</div>
+        <h1>Prepare dispatch</h1>
+        <div class="sub">Order #{{ o.order_id }} · {{ o.company_name }}</div>
+    </div>
+</div>
+
+
 <form method="post">
     {% for p in plan %}
-    <div class="box">
-        <b>{{ p.item.material_name }}</b> - remaining {{ p.remaining|fmt }} {{ p.item.unit_of_measure }}
-        {% if p.item.min_expiry_required %}(customer wants expiry on or after {{ p.item.min_expiry_required }}){% endif %}
-        {% if p.short > 0 %}<div class="bad">Stock short by {{ p.short|fmt }}: only part can be sent now.</div>{% endif %}
-        <table>
-            <tr><th>Batch</th><th>Received</th><th>Expiry</th><th>Available</th><th></th><th>Send quantity</th></tr>
+    <section class="card material" data-remaining="{{ p.remaining }}">
+        <div class="card-head">
+            <h2>{{ icon('flask') }} {{ p.item.material_name }}</h2>
+            <div class="actions">
+                {% if p.item.min_expiry_required %}<span class="badge plain b-violet">Expiry on/after {{ p.item.min_expiry_required|fmt }}</span>{% endif %}
+                <span class="badge plain b-slate"><b class="sel" style="margin:0 3px">0</b> of {{ p.remaining|fmt }} {{ p.item.unit_of_measure }}</span>
+            </div>
+        </div>
+        {% if p.short > 0 %}<div class="alert alert-warn" style="margin:14px 20px 0">{{ icon('alert') }}<div>Short by <b>{{ p.short|fmt }} {{ p.item.unit_of_measure }}</b></div></div>{% endif %}
+        {% if p.rows %}
+        <div class="table-wrap"><table>
+            <thead><tr><th>Batch</th><th>Received</th><th>Expiry</th><th class="num">Available</th><th></th><th class="num">Send quantity</th></tr></thead>
+            <tbody>
             {% for s in p.rows %}
-            <tr>
-                <td>{{ s.batch_number }}</td>
-                <td>{{ s.received_date }}</td>
-                <td>{{ s.expiry_date }}</td>
-                <td>{{ s.quantity_available|fmt }}</td>
-                <td>{% if s.suggested is not none %}<b>FIFO</b>{% endif %}{% if p.item.min_expiry_required and s.expiry_date < p.item.min_expiry_required %} <span class="warn">expires before the date wanted</span>{% endif %}</td>
-                <td><input name="qty_{{ s.batch_id }}" type="number" step="0.01" min="0" value="{{ saved.get('qty_' ~ s.batch_id, s.suggested if s.suggested is not none else '') }}"></td>
+            {% set early = p.item.min_expiry_required and s.expiry_date < p.item.min_expiry_required %}
+            <tr class="{{ 'row-warn' if early }}">
+                <td class="mono strong">{{ s.batch_number }}</td>
+                <td>{{ s.received_date|fmt }}</td>
+                <td>{{ s.expiry_date|fmt }}</td>
+                <td class="num">{{ s.quantity_available|fmt }}</td>
+                <td>{% if s.suggested is not none %}<span class="tag fifo">FIFO</span>{% endif %}{% if early %} <span class="warn" style="font-size:12.5px">Too early</span>{% endif %}</td>
+                <td class="num"><input class="in-table qty" name="qty_{{ s.batch_id }}" type="number" step="0.01" min="0" value="{{ saved.get('qty_' ~ s.batch_id, s.suggested if s.suggested is not none else '') }}" placeholder="0" style="width:120px;text-align:right"></td>
             </tr>
-            {% else %}
-            <tr><td colspan="6" class="bad">No usable stock for this material.</td></tr>{% endfor %}
-        </table>
-    </div>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% else %}{{ empty('No usable stock', 'box') }}{% endif %}
+    </section>
+    {% else %}
+    <div class="card">{{ empty('All dispatched', 'check-circle') }}</div>
     {% endfor %}
-    Dispatch date: <input type="date" name="dispatch_date" value="{{ saved.get('dispatch_date', today) }}" required>
-    <button>Create dispatch, challan and invoice</button>
-</form>{% endblock %}
+
+    {% if plan %}
+    <div class="sticky-bar">
+        <div class="inline-form">
+            <label for="dispatch_date" class="strong">Dispatch date</label>
+            <input id="dispatch_date" type="date" name="dispatch_date" value="{{ saved.get('dispatch_date', today) }}" required>
+            
+        </div>
+        <div class="actions">
+            <a class="btn btn-ghost" href="{{ url_for('order_view', oid=o.order_id) }}">Cancel</a>
+            <button class="btn-primary btn-lg">{{ icon('truck', 'sm') }} Create dispatch</button>
+        </div>
+    </div>
+    {% endif %}
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('section.material').forEach(function (sec) {
+    var need = parseFloat(sec.dataset.remaining) || 0, out = sec.querySelector('.sel');
+    var badge = out.parentElement;
+    function upd() {
+        var t = 0;
+        sec.querySelectorAll('.qty').forEach(function (i) { t += parseFloat(i.value) || 0; });
+        out.textContent = t.toLocaleString(undefined, { maximumFractionDigits: 2 });
+        badge.className = 'badge plain ' + (t > need ? 'b-red' : t === need && t > 0 ? 'b-green' : t > 0 ? 'b-amber' : 'b-slate');
+    }
+    sec.addEventListener('input', upd); upd();
+});
+</script>
+{% endblock %}

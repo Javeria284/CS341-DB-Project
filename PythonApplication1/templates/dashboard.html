@@ -1,10 +1,101 @@
-{% extends "base.html" %}{% from "_m.html" import table %}{% block body %}
-<h2>Dashboard</h2>
-<p>Orders: {% for c in counts %}<b>{{ c.order_status }}</b> {{ c.n }} &nbsp; {% endfor %}</p>
-<h3>Near-expiry batches</h3>
-{{ table(near, [('material_name','Material'),('batch_number','Batch'),('warehouse_name','Warehouse'),('quantity_available','Qty'),('expiry_date','Expiry'),('days_left','Days left')]) }}
-<h3>Materials at or below reorder level</h3>
-{{ table(reorder, [('material_name','Material'),('total_available','Available'),('reorder_level','Reorder level')]) }}
-<h3>Overdue invoices</h3>
-{{ table(overdue, [('invoice_no','Invoice'),('company_name','Customer'),('due_date','Due date'),('balance','Balance'),('days_overdue','Days overdue')]) }}
+{% extends "base.html" %}{% from "_m.html" import icon, badge, days_left, days_overdue, empty %}
+{% block title %}Dashboard · Pharma IMS{% endblock %}
+{% block body %}
+{% set role = session.role %}
+{% set c = {} %}{% for x in counts %}{% set _ = c.update({x.order_status: x.n}) %}{% endfor %}
+{% set open_orders = c.get('Inquiry', 0) + c.get('Quoted', 0) + c.get('Accepted', 0) + c.get('Partially Delivered', 0) %}
+{% set overdue_total = overdue|sum(attribute='balance') %}
+{% set can_stock = role in ('Admin', 'Warehouse', 'Sales') %}
+{% set can_pay = role in ('Admin', 'Accounts') %}
+
+<div class="page-head">
+    <div>
+        <h1>Welcome back, {{ session.user }}</h1>
+        <div class="sub">{{ today|fmt }}</div>
+    </div>
+    <div class="actions">
+        {% if role in ('Admin', 'Sales') %}<a class="btn btn-primary" href="{{ url_for('order_new') }}">{{ icon('plus', 'sm') }} New inquiry</a>{% endif %}
+        {% if role in ('Admin', 'Warehouse') %}<a class="btn" href="{{ url_for('receive') }}">{{ icon('inbox', 'sm') }} Receive stock</a>{% endif %}
+        {% if can_pay %}<a class="btn" href="{{ url_for('payments') }}">{{ icon('wallet', 'sm') }} Record payment</a>{% endif %}
+    </div>
+</div>
+
+<div class="kpis">
+    <a class="kpi" href="{{ url_for('orders') }}">
+        <span class="kpi-icon tone-brand">{{ icon('clipboard') }}</span>
+        <div><div class="label">Open orders</div><div class="value">{{ open_orders }}</div></div>
+    </a>
+    <a class="kpi" href="#near-expiry">
+        <span class="kpi-icon {{ 'tone-amber' if near else 'tone-green' }}">{{ icon('clock') }}</span>
+        <div><div class="label">Near expiry</div><div class="value">{{ near|length }}</div></div>
+    </a>
+    <a class="kpi" href="#low-stock">
+        <span class="kpi-icon {{ 'tone-red' if reorder else 'tone-green' }}">{{ icon('trend-down') }}</span>
+        <div><div class="label">Low stock</div><div class="value">{{ reorder|length }}</div></div>
+    </a>
+    <a class="kpi" href="#overdue">
+        <span class="kpi-icon {{ 'tone-red' if overdue else 'tone-green' }}">{{ icon('receipt') }}</span>
+        <div><div class="label">Overdue</div><div class="value">{{ overdue_total|fmt if overdue else '0' }}</div></div>
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Order pipeline</h2><a class="btn btn-sm btn-ghost" href="{{ url_for('orders') }}">All orders {{ icon('arrow-right', 'sm') }}</a></div>
+    <div class="card-body">
+        <div class="pipeline">
+            {% for s, col in [('Inquiry', 'var(--slate)'), ('Quoted', 'var(--violet)'), ('Accepted', 'var(--blue)'), ('Partially Delivered', 'var(--amber)'), ('Delivered', 'var(--green)'), ('Cancelled', 'var(--red)')] %}
+            <a class="stage" style="--c: {{ col }}" href="{{ url_for('orders', status=s) }}"><div class="n">{{ c.get(s, 0) }}</div><div class="t">{{ s }}</div></a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-2">
+    <section class="card" id="near-expiry">
+        <div class="card-head"><h2>{{ icon('clock') }} Near-expiry batches <span class="count">{{ near|length }}</span></h2>{% if can_stock %}<a class="btn btn-sm btn-ghost" href="{{ url_for('stock') }}">Stock {{ icon('arrow-right', 'sm') }}</a>{% endif %}</div>
+        {% if near %}
+        <div class="table-wrap"><table>
+            <thead><tr><th>Material / batch</th><th class="num">Qty</th><th class="num">Expires in</th></tr></thead>
+            <tbody>{% for r in near %}
+            <tr {% if can_stock %}class="clickable" data-href="{{ url_for('batch_view', bid=r.batch_id) }}"{% endif %}>
+                <td><div class="strong">{{ r.material_name }}</div><div class="td-sub mono">{{ r.batch_number }}</div></td>
+                <td class="num">{{ r.quantity_available|fmt }}</td>
+                <td class="num">{{ days_left(r.days_left) }}<div class="td-sub">{{ r.expiry_date|fmt }}</div></td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}{{ empty('None', 'check-circle') }}{% endif %}
+    </section>
+
+    <section class="card" id="low-stock">
+        <div class="card-head"><h2>{{ icon('trend-down') }} Low stock <span class="count">{{ reorder|length }}</span></h2>{% if role in ('Admin', 'Warehouse') %}<a class="btn btn-sm btn-ghost" href="{{ url_for('receive') }}">Receive {{ icon('arrow-right', 'sm') }}</a>{% endif %}</div>
+        {% if reorder %}
+        <div class="table-wrap"><table>
+            <thead><tr><th>Material</th><th style="width:40%">Available vs reorder level</th><th class="num">Available</th></tr></thead>
+            <tbody>{% for r in reorder %}{% set pct = ((r.total_available / r.reorder_level * 100) if r.reorder_level else 0)|float %}
+            <tr>
+                <td class="strong">{{ r.material_name }}</td>
+                <td><div class="bar-row"><div class="bar {{ 'red' if pct < 50 else 'amber' }}"><span style="width: {{ [pct, 100]|min }}%"></span></div><span class="td-sub">{{ pct|round|int }}%</span></div></td>
+                <td class="num">{{ r.total_available|fmt }}<div class="td-sub">of {{ r.reorder_level|fmt }} {{ r.unit_of_measure }}</div></td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}{{ empty('None', 'check-circle') }}{% endif %}
+    </section>
+</div>
+
+<section class="card" id="overdue">
+    <div class="card-head"><h2>{{ icon('receipt') }} Overdue invoices <span class="count">{{ overdue|length }}</span></h2>{% if can_pay %}<a class="btn btn-sm btn-ghost" href="{{ url_for('payments') }}">Payments {{ icon('arrow-right', 'sm') }}</a>{% endif %}</div>
+    {% if overdue %}
+    <div class="table-wrap"><table>
+        <thead><tr><th>Invoice</th><th>Customer</th><th>Due date</th><th class="num">Balance</th><th class="num">Overdue</th></tr></thead>
+        <tbody>{% for r in overdue %}
+        <tr class="clickable row-danger" data-href="{{ url_for('payment_view', did=r.dispatch_id) if can_pay else url_for('dispatch_view', did=r.dispatch_id) }}">
+            <td class="mono strong">{{ r.invoice_no }}</td>
+            <td>{{ r.company_name }}</td>
+            <td>{{ r.due_date|fmt }}</td>
+            <td class="num strong">{{ r.balance|fmt }}</td>
+            <td class="num">{{ days_overdue(r.days_overdue) }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty('None', 'check-circle') }}{% endif %}
+</section>
 {% endblock %}

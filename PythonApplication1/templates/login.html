@@ -1,8 +1,46 @@
-{% extends "base.html" %}{% block body %}
-<h2>Pharmaceutical Excipient Inventory &amp; Receivables System</h2>
-<form method="post" class="box" style="max-width:320px">
-    <h3>Login</h3>
-    <input name="username" placeholder="Username" required><br>
-    <input name="password" type="password" placeholder="Password" required><br>
-    <button>Login</button>
-</form>{% endblock %}
+{% extends "base.html" %}{% from "_m.html" import icon %}
+{% block title %}Sign in · Pharma IMS{% endblock %}
+{% block public %}
+<div class="auth">
+    <section class="auth-art">
+        <div class="brand" style="padding:0">
+            <span class="brand-mark">{{ icon('pill') }}</span>
+            <span><span class="brand-name">Excipient IMS</span><br><span class="brand-sub">Inventory &amp; receivables</span></span>
+        </div>
+        <div>
+            <h1>Every batch, order and payment in one place.</h1>
+            <ul class="auth-features">
+                <li><span class="fi">{{ icon('clock') }}</span><div><b>Expiry alerts</b></div></li>
+                <li><span class="fi">{{ icon('send') }}</span><div><b>FIFO dispatch</b></div></li>
+                <li><span class="fi">{{ icon('wallet') }}</span><div><b>Receivables</b></div></li>
+            </ul>
+        </div>
+    </section>
+    <section class="auth-form">
+        <div class="auth-card">
+            <h2 style="margin-bottom:20px">Sign in</h2>
+            
+            {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}
+            <div class="flashes">{% for cat, m in msgs %}<div class="alert alert-{{ 'error' if cat == 'error' else 'success' }}">{{ icon('alert' if cat == 'error' else 'check-circle') }}<div>{{ m }}</div></div>{% endfor %}</div>
+            {% endif %}{% endwith %}
+            <form method="post">
+                <div class="field">
+                    <label for="username">Username</label>
+                    <input id="username" name="username" autocomplete="username" required autofocus>
+                </div>
+                <div class="field">
+                    <label for="password">Password</label>
+                    <input id="password" name="password" type="password" autocomplete="current-password" required>
+                </div>
+                <button class="btn-primary btn-lg" style="width:100%;margin-top:6px">Sign in {{ icon('arrow-right', 'sm') }}</button>
+            </form>
+            <div class="role-chips">
+                <span class="muted">Sign in as:</span>
+                {% for r in ['admin', 'sales', 'warehouse', 'accounts'] %}
+                <button type="button" class="chip" onclick="var u=document.getElementById('username');u.value='{{ r }}';document.getElementById('password').focus()">{{ r }}</button>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

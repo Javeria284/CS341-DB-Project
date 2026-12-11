@@ -1,44 +1,85 @@
-{% extends "base.html" %}{% block body %}
-<h2>Batch {{ b.batch_number }} - {{ b.material_name }}</h2>
-<div class="box">
-    Manufacturer: {{ b.manufacturer_name }} | Warehouse: <b>{{ b.warehouse_name }}</b> | Manufactured: {{ d.manufacturing_date }} | Expiry: {{ b.expiry_date }}<br>
-    Received: {{ b.received_date }} ({{ b.quantity_received|fmt }}) | Available: <b>{{ b.quantity_available|fmt }}</b> | Landing cost: {{ d.landing_cost_per_unit|fmt }} | COA: {{ d.coa_reference or '' }}<br>
-    Quality status: <b class="{{ 'good' if b.quality_status=='Approved' else 'bad' }}">{{ b.quality_status }}</b>
-    {% if session.role in ('Admin','Warehouse') %}
-    <form class="inline" method="post" action="{{ url_for('batch_quality', bid=b.batch_id) }}">
-        {% if b.quality_status=='Approved' %}<input type="hidden" name="action" value="quarantine"><button onclick="return confirm('Quarantine this batch?')">Quarantine (quality complaint)</button>
-        {% elif session.role=='Admin' %}<input type="hidden" name="action" value="release"><button>Release</button>{% endif %}
-    </form>{% endif %}
+{% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
+{% block title %}Batch {{ b.batch_number }} · Pharma IMS{% endblock %}
+{% block body %}
+{% set can_wh = session.role in ('Admin','Warehouse') %}
+{% set dl = (b.expiry_date - today).days %}
+{% set pct = ((b.quantity_available / b.quantity_received * 100) if b.quantity_received else 0)|float %}
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="{{ url_for('stock') }}">Stock</a> {{ icon('chevron', 'sm') }} {{ b.batch_number }}</div>
+        <div class="title-row"><h1>{{ b.material_name }}</h1>{{ badge(b.quality_status) }}{% if dl < 0 %}{{ badge('Expired') }}{% endif %}</div>
+        <div class="sub">Batch <span class="mono">{{ b.batch_number }}</span> · {{ b.manufacturer_name }}</div>
+    </div>
+    {% if can_wh %}
+    <div class="actions">
+        <form class="inline" method="post" action="{{ url_for('batch_quality', bid=b.batch_id) }}">
+            {% if b.quality_status=='Approved' %}<input type="hidden" name="action" value="quarantine"><button class="btn-danger" onclick="return confirm('Quarantine this batch? It will stop being offered for dispatch.')">{{ icon('shield', 'sm') }} Quarantine</button>
+            {% elif session.role=='Admin' %}<input type="hidden" name="action" value="release"><button class="btn-success">{{ icon('shield-check', 'sm') }} Release batch</button>{% endif %}
+        </form>
+    </div>{% endif %}
 </div>
-{% if session.role in ('Admin','Warehouse') %}
-<form method="post" class="box" action="{{ url_for('batch_move', bid=b.batch_id) }}">
-    <b>Move to another warehouse</b><br>
-    <select name="warehouse_id">{% for w in warehouses if w.warehouse_id != b.warehouse_id %}<option value="{{ w.warehouse_id }}" {{ 'selected' if saved.get('warehouse_id')|string == w.warehouse_id|string }}>{{ w.warehouse_name }}{{ ' [cold]' if w.has_cold_storage }}{{ ' [controlled]' if w.handles_controlled }}</option>{% endfor %}</select>
-    <button>Move batch</button>
-</form>
-{% endif %}
-<h3>Customers who received this batch</h3>
-<table>
-    <tr><th>Customer</th><th>Order</th><th>Challan</th><th>Dispatched</th><th>Qty</th><th>Complaint outcome (order remarks)</th></tr>
-    {% for c in cust %}
-    <tr>
-        <td>{{ c.company_name }}</td>
-        <td>{{ c.order_id }}</td>
-        <td>{{ c.challan_no }}</td>
-        <td>{{ c.dispatch_date }}</td>
-        <td>{{ c.quantity_dispatched|fmt }}</td>
-        <td>
-            <div style="white-space:pre-line">{{ remarks.get(c.order_id) or '' }}</div>
-            {% if b.quality_status == 'Quarantined' and session.role in ('Admin','Warehouse') %}
-            <form method="post" action="{{ url_for('batch_outcome', bid=b.batch_id) }}">
-                <input type="hidden" name="order_id" value="{{ c.order_id }}">
-                <select name="outcome"><option>Pending</option><option>Replacement</option><option>Taken back</option></select>
-                <input name="note" placeholder="Note (optional)"> <button>Save outcome</button>
-            </form>
-            {% endif %}
-        </td>
-    </tr>
-    {% else %}
-    <tr><td colspan="6">This batch has not been dispatched yet.</td></tr>{% endfor %}
-</table>
+
+{% if b.quality_status == 'Quarantined' %}<div class="alert alert-error" style="margin-bottom:20px">{{ icon('shield') }}<div>Quarantined: blocked from dispatch.</div></div>{% endif %}
+
+<div class="{{ 'split' if can_wh }}">
+    <div>
+        <section class="card">
+            <div class="card-head"><h2>{{ icon('box') }} Batch details</h2></div>
+            <dl class="facts">
+                <div class="fact"><dt>Warehouse</dt><dd>{{ b.warehouse_name }}</dd></div>
+                <div class="fact"><dt>Manufacturer</dt><dd>{{ b.manufacturer_name }}</dd></div>
+                <div class="fact"><dt>Manufactured</dt><dd>{{ d.manufacturing_date|fmt }}</dd></div>
+                <div class="fact"><dt>Expiry</dt><dd>{{ b.expiry_date|fmt }} <div class="td-sub {{ 'bad' if dl < 30 else 'warn' if dl < 90 }}">{{ 'expired ' ~ (-dl) ~ ' days ago' if dl < 0 else 'in ' ~ dl ~ ' days' }}</div></dd></div>
+                <div class="fact"><dt>Received</dt><dd>{{ b.received_date|fmt }}</dd></div>
+                <div class="fact"><dt>Landing cost / unit</dt><dd>{{ d.landing_cost_per_unit|fmt or '—' }}</dd></div>
+                <div class="fact"><dt>COA reference</dt><dd class="mono">{{ d.coa_reference or '—' }}</dd></div>
+                <div class="fact"><dt>Available</dt><dd>{{ b.quantity_available|fmt }} <span class="td-sub">of {{ b.quantity_received|fmt }}</span>
+                    <div class="bar" style="margin-top:6px"><span style="width: {{ [pct, 100]|min }}%"></span></div></dd></div>
+            </dl>
+        </section>
+
+        <section class="card">
+            <div class="card-head"><h2>{{ icon('users') }} Received by <span class="count">{{ cust|length }}</span></h2></div>
+            {% if cust %}
+            <div class="table-wrap"><table>
+                <thead><tr><th>Customer</th><th>Order</th><th>Challan</th><th>Dispatched</th><th class="num">Qty</th><th{% if b.quality_status == 'Quarantined' and can_wh %} style="min-width:260px"{% endif %}>Outcome</th></tr></thead>
+                <tbody>{% for c in cust %}
+                <tr>
+                    <td class="strong">{{ c.company_name }}</td>
+                    <td><a href="{{ url_for('order_view', oid=c.order_id) }}" class="mono">#{{ c.order_id }}</a></td>
+                    <td class="mono">{{ c.challan_no }}</td>
+                    <td>{{ c.dispatch_date|fmt }}</td>
+                    <td class="num">{{ c.quantity_dispatched|fmt }}</td>
+                    <td class="wrap">
+                        {% if remarks.get(c.order_id) %}<div class="pre td-sub" style="margin-bottom:6px">{{ remarks.get(c.order_id) }}</div>{% endif %}
+                        {% if b.quality_status == 'Quarantined' and can_wh %}
+                        <form method="post" class="inline-form" action="{{ url_for('batch_outcome', bid=b.batch_id) }}">
+                            <input type="hidden" name="order_id" value="{{ c.order_id }}">
+                            <select name="outcome" class="in-table" aria-label="Outcome"><option>Pending</option><option>Replacement</option><option>Taken back</option></select>
+                            <input name="note" class="in-table" placeholder="Note" style="width:130px">
+                            <button class="btn-sm">Save</button>
+                        </form>
+                        {% elif not remarks.get(c.order_id) %}<span class="muted">—</span>{% endif %}
+                    </td>
+                </tr>{% endfor %}</tbody>
+            </table></div>
+            {% else %}{{ empty('Not dispatched yet', 'truck') }}{% endif %}
+        </section>
+    </div>
+
+    {% if can_wh %}
+    <aside class="sticky">
+        <form method="post" class="card" action="{{ url_for('batch_move', bid=b.batch_id) }}">
+            <div class="card-head"><h2>{{ icon('move') }} Move batch</h2></div>
+            <div class="card-body">
+                <div class="field">
+                    <label for="warehouse_id">New warehouse</label>
+                    <select id="warehouse_id" name="warehouse_id">{% for w in warehouses if w.warehouse_id != b.warehouse_id %}<option value="{{ w.warehouse_id }}" {{ 'selected' if saved.get('warehouse_id')|string == w.warehouse_id|string }}>{{ w.warehouse_name }}{{ ' · cold' if w.has_cold_storage }}{{ ' · controlled' if w.handles_controlled }}</option>{% endfor %}</select>
+                </div>
+            </div>
+            <div class="card-foot"><button class="btn-primary">{{ icon('move', 'sm') }} Move batch</button></div>
+        </form>
+    </aside>
+    {% endif %}
+</div>
 {% endblock %}
