@@ -29,7 +29,6 @@ The live site uses its own hosted PostgreSQL database (Neon) loaded from `projec
 | `PythonApplication1/config.py` | Database settings (uses `DATABASE_URL` if set, otherwise `config_local.py` or environment variables) |
 | `PythonApplication1/templates/` | HTML templates |
 | `api/index.py`, `vercel.json`, `requirements.txt`, `.python-version` | Vercel deployment |
-| `report_assets/` | Screenshots, diagrams and the scripts used for the project report |
 
 ## How to run
 

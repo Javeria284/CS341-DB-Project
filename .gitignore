@@ -15,8 +15,7 @@ backup/
 ~$*
 
 # Generated or superseded report images
-report_assets/cropped/
-report_assets/tools/
+report_assets/
 
 # Course handout (not our work)
 Fall26_CS341_Course Project Details.pdf
