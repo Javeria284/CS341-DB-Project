@@ -1,4 +1,4 @@
-{% from "_m.html" import icon %}<!doctype html>
+{% from "_m.html" import icon, logo %}<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z'/%3E%3Cpath d='m8.5 8.5 7 7'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
 </head>
 <body>
 {% macro flashes() %}
@@ -26,7 +26,7 @@
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <a class="brand" href="{{ url_for('dashboard') }}">
-            <span class="brand-name">MJM</span>
+            {{ logo() }}
             <span class="brand-sub">Inventory &amp; receivables</span>
         </a>
         <nav aria-label="Main">
@@ -49,7 +49,7 @@
     <div class="main">
         <header class="topbar">
             <button type="button" class="btn-ghost btn-icon" aria-label="Open menu" onclick="document.body.classList.add('nav-open')">{{ icon('menu') }}</button>
-            <span class="brand-name">MJM</span>
+            {{ logo() }}
         </header>
         <main class="content">
             {{ flashes() }}

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_m.html" import icon, badge %}
+{% extends "base.html" %}{% from "_m.html" import icon, badge, logo %}
 {% block title %}Invoice {{ inv.invoice_no }} · MJM{% endblock %}
 {% block body %}
 <div class="page-head noprint">
@@ -16,7 +16,7 @@
 <article class="card doc">
     <header class="doc-head">
         <div>
-            <div class="title-row"><span class="brand-mark" style="width:32px;height:32px">{{ icon('pill') }}</span><h2>Delivery challan &amp; invoice</h2></div>
+            <div class="title-row">{{ logo("doc-logo") }}<h2>Delivery challan &amp; invoice</h2></div>
             <div class="muted" style="margin-top:6px">Order #{{ inv.order_id }}</div>
         </div>
         <dl class="doc-meta">
