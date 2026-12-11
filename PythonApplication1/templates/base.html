@@ -3,10 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Pharma IMS{% endblock %}</title>
+    <title>{% block title %}MJM{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z'/%3E%3Cpath d='m8.5 8.5 7 7'/%3E%3C/svg%3E">
 </head>
@@ -26,8 +26,8 @@
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <a class="brand" href="{{ url_for('dashboard') }}">
-            <span class="brand-mark">{{ icon('pill') }}</span>
-            <span><span class="brand-name">Excipient IMS</span><br><span class="brand-sub">Inventory &amp; receivables</span></span>
+            <span class="brand-name">MJM</span>
+            <span class="brand-sub">Inventory &amp; receivables</span>
         </a>
         <nav aria-label="Main">
             {% for g in nav_groups %}
@@ -49,8 +49,7 @@
     <div class="main">
         <header class="topbar">
             <button type="button" class="btn-ghost btn-icon" aria-label="Open menu" onclick="document.body.classList.add('nav-open')">{{ icon('menu') }}</button>
-            <span class="brand-mark" style="width:30px;height:30px">{{ icon('pill') }}</span>
-            <span class="brand-name">Excipient IMS</span>
+            <span class="brand-name">MJM</span>
         </header>
         <main class="content">
             {{ flashes() }}

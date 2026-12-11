@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
-{% block title %}Payments · Pharma IMS{% endblock %}
+{% block title %}Payments · MJM{% endblock %}
 {% block body %}
 {% set outstanding = rows|sum(attribute='balance') %}
 {% set late = rows|selectattr('balance', 'gt', 0)|selectattr('due_date', 'lt', today)|list %}
