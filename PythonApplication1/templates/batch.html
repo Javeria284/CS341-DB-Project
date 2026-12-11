@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
-{% block title %}Batch {{ b.batch_number }} · Pharma IMS{% endblock %}
+{% block title %}Batch {{ b.batch_number }} · MJM{% endblock %}
 {% block body %}
 {% set can_wh = session.role in ('Admin','Warehouse') %}
 {% set dl = (b.expiry_date - today).days %}

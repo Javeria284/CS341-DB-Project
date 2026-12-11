@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
-{% block title %}Order #{{ o.order_id }} · Pharma IMS{% endblock %}
+{% block title %}Order #{{ o.order_id }} · MJM{% endblock %}
 {% block body %}
 {% set st = o.order_status %}
 {% set can_sell = session.role in ('Admin','Sales') %}

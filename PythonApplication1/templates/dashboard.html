@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% from "_m.html" import icon, badge, days_left, days_overdue, empty %}
-{% block title %}Dashboard · Pharma IMS{% endblock %}
+{% block title %}Dashboard · MJM{% endblock %}
 {% block body %}
 {% set role = session.role %}
 {% set c = {} %}{% for x in counts %}{% set _ = c.update({x.order_status: x.n}) %}{% endfor %}
@@ -8,9 +8,10 @@
 {% set can_stock = role in ('Admin', 'Warehouse', 'Sales') %}
 {% set can_pay = role in ('Admin', 'Accounts') %}
 
-<div class="page-head">
+<div class="hero-banner">
+    <div class="photo" aria-hidden="true"></div>
     <div>
-        <h1>Welcome back, {{ session.user }}</h1>
+        <h1>Welcome back, <em>{{ session.user }}</em></h1>
         <div class="sub">{{ today|fmt }}</div>
     </div>
     <div class="actions">

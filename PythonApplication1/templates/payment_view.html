@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% from "_m.html" import icon, badge, empty %}
-{% block title %}Invoice {{ inv.invoice_no }} · Pharma IMS{% endblock %}
+{% block title %}Invoice {{ inv.invoice_no }} · MJM{% endblock %}
 {% block body %}
 {% set pct = ((inv.amount_paid / inv.invoice_amount * 100) if inv.invoice_amount else 0)|float %}
 {% set is_late = inv.balance > 0 and inv.due_date < today %}
